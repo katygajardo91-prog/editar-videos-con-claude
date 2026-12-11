@@ -1,0 +1,8 @@
+Aquí van tus grabaciones originales, tal como salen del teléfono o la cámara.
+Claude NUNCA las modifica, mueve ni borra: trabaja sobre copias.
+
+Si grabaste varias tomas del mismo video, ponles el mismo nombre con un número:
+  Clase1.mov, Clase2.mov, Clase3.mov
+Claude las junta en un solo video con las mejores partes (sin silencios, errores ni repeticiones).
+
+Luego escríbele a Claude, por ejemplo: "Edita mi video Clase".

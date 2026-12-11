@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor de videos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fondo:#0f0f10; --panel:#1a1a1c; --panel2:#232326; --borde:#2e2e33; --texto:#ececf0; --suave:#9a9aa3; --acento:#22d3c5; --acento2:#5b8cff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--fondo); color:var(--texto); font:13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+  body { display:grid; grid-template-rows: 48px 1fr 92px; grid-template-columns: 1fr 340px; height:100vh; overflow:hidden; }
+  header { grid-column: 1 / 3; display:flex; align-items:center; gap:12px; padding:0 14px; background:var(--panel); border-bottom:1px solid var(--borde); }
+  header .marca { font-weight:700; letter-spacing:.2px; }
+  header .etapa { color:var(--suave); }
+  header .esp { flex:1; }
+  button { font:inherit; color:var(--texto); background:var(--panel2); border:1px solid var(--borde); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:#45454d; }
+  button.primario { background:var(--acento); color:#04201e; border-color:transparent; font-weight:700; }
+  button.primario:hover { filter:brightness(1.08); }
+  button.activo { border-color:var(--acento); color:var(--acento); }
+  main { position:relative; display:flex; align-items:center; justify-content:center; padding:14px; min-height:0; background:#0b0b0c; }
+  #lienzo { height:100%; max-width:100%; aspect-ratio: 9 / 16; border-radius:6px; background:#000; box-shadow:0 0 0 1px #222; object-fit:contain; }
+  #etiqueta { position:absolute; top:22px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.6); padding:4px 10px; border-radius:20px; font-size:12px; display:none; }
+  aside { grid-row: 2 / 4; grid-column: 2; background:var(--panel); border-left:1px solid var(--borde); display:flex; flex-direction:column; min-height:0; }
+  .pestanas { display:flex; gap:2px; padding:10px 10px 0; border-bottom:1px solid var(--borde); }
+  .pestanas button { border:none; background:none; border-radius:0; padding:8px 10px; color:var(--suave); border-bottom:2px solid transparent; }
+  .pestanas button.on { color:var(--texto); border-bottom-color:var(--acento); }
+  .cuerpo { flex:1; overflow:auto; padding:6px 14px 16px; }
+  .grupo { margin-top:14px; }
+  .grupo h4 { margin:0 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:.8px; color:var(--suave); font-weight:600; display:flex; justify-content:space-between; }
+  .grupo h4 a { color:var(--suave); text-decoration:none; cursor:pointer; text-transform:none; letter-spacing:0; }
+  .grupo h4 a:hover { color:var(--acento); }
+  .fila { display:grid; grid-template-columns: 1fr 46px; align-items:center; gap:2px 8px; padding:6px 0; }
+  .fila label { cursor:default; }
+  .fila label[title] { cursor:help; }
+  .fila .num { text-align:right; color:var(--suave); font-variant-numeric:tabular-nums; }
+  .fila input[type=range] { grid-column:1 / 3; width:100%; accent-color:var(--acento); height:18px; margin:0; }
+  .fila.cambiada label { color:var(--acento); }
+  .nota { color:var(--suave); font-size:12px; margin:12px 0 0; }
+  .pie { padding:12px 14px; border-top:1px solid var(--borde); display:flex; gap:8px; }
+  .pie button { flex:1; }
+  footer { grid-column:1; background:var(--panel); border-top:1px solid var(--borde); display:flex; align-items:center; gap:12px; padding:0 16px; }
+  footer #play { width:40px; height:40px; border-radius:50%; font-size:15px; padding:0; }
+  footer .tiempo { font-variant-numeric:tabular-nums; color:var(--suave); width:110px; }
+  footer .linea { flex:1; position:relative; }
+  footer input[type=range] { width:100%; accent-color:var(--acento); }
+  .palabras { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .palabras input { width:auto; min-width:40px; font:inherit; color:var(--texto); background:var(--panel2); border:1px solid var(--borde); border-radius:6px; padding:4px 6px; }
+  .palabras input.mod { border-color:var(--acento); color:var(--acento); }
+  .palabras input.ahora { box-shadow:0 0 0 2px var(--acento2); }
+  #aviso { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; align-items:center; justify-content:center; z-index:9; }
+  #aviso .caja { background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:24px 26px; max-width:440px; text-align:center; }
+  #aviso h3 { margin:0 0 8px; font-size:18px; }
+  #aviso p { color:var(--suave); margin:0 0 16px; }
+  #aviso pre { text-align:left; max-height:180px; overflow:auto; background:#0b0b0c; padding:8px; border-radius:8px; font-size:11px; color:var(--suave); white-space:pre-wrap; }
+  .oculto { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span class="marca">Editor</span><span class="etapa" id="titulo">…</span>
+  <span class="esp"></span>
+  <button id="antes" title="Mantén presionado (o la tecla B) para ver el video sin tus ajustes">Antes / después</button>
+  <button id="resetTodo">Restablecer todo</button>
+  <button id="guardar">Guardar</button>
+  <button id="exportar" class="primario oculto">Exportar nueva versión</button>
+  <button id="listo" class="primario">Listo ✓</button>
+</header>
+<main>
+  <canvas id="lienzo"></canvas>
+  <div id="etiqueta">ANTES (sin tus ajustes)</div>
+</main>
+<aside>
+  <div class="pestanas" id="pestanas"></div>
+  <div class="cuerpo" id="cuerpo"></div>
+  <div class="pie"><span class="nota" id="estadoGuardado">0 en todo = como lo dejó Claude.</span></div>
+</aside>
+<footer>
+  <button id="play">▶</button>
+  <span class="tiempo" id="tiempo">0:00.0 / 0:00.0</span>
+  <div class="linea"><input type="range" id="linea" min="0" max="1000" value="0"></div>
+</footer>
+<div id="aviso"><div class="caja"><h3 id="avisoT"></h3><p id="avisoP"></p><pre id="avisoLog" class="oculto"></pre><button id="avisoB">Cerrar</button></div></div>
+<video id="vid" playsinline preload="auto" crossorigin="anonymous" style="display:none"></video>
+
+<script src="/color_gl.js"></script>
+<script>
+// ===================================================================================================
+// Controles. La matemática del shader es la MISMA que herramientas/editor/ajustes.py (exportación).
+// ===================================================================================================
+const CONTROLES = {
+  ajustar: { nombre: 'Ajustar', grupos: [
+    ['Luz', [['brillo','Brillo'],['contraste','Contraste'],['blancos','Blancos'],['luces','Luces'],['sombras','Sombras'],['negros','Negros']]],
+    ['Color', [['saturacion','Saturación'],['intensidad','Intensidad','Sube los colores apagados más que los vivos (la piel sube menos)'],['temperatura','Temperatura','− más frío · + más cálido'],['tono','Tono','− más verde · + más magenta']]],
+    ['Detalle', [['nitidez','Nitidez',null,0,100]]],
+  ]},
+  vineta: { nombre: 'Viñeta', grupos: [
+    ['Bordes', [['vineta','Viñeta','− bordes más oscuros · + bordes más claros'],['vineta_tamano','Tamaño','Más alto = la viñeta empieza más lejos del centro',0,100],['vineta_suavidad','Suavidad',null,0,100]]],
+  ]},
+  retoque: { nombre: 'Retoque', grupos: [
+    ['Cara', [['piel','Suavizar piel','Empareja la piel y conserva la textura',0,100],['imperfecciones','Imperfecciones','Aclara granitos y manchas más oscuras que la piel',0,100],
+              ['ojeras','Ojeras','Aclara la zona bajo los ojos',0,100],['arrugas','Arrugas','Suaviza líneas de expresión',0,100]]],
+  ]},
+};
+const CERO = {brillo:0,contraste:0,saturacion:0,intensidad:0,temperatura:0,tono:0,blancos:0,luces:0,sombras:0,negros:0,nitidez:0,
+              vineta:0,vineta_tamano:50,vineta_suavidad:50,piel:0,imperfecciones:0,ojeras:0,arrugas:0};
+let A = {...CERO}, textos = {}, estado = null, pestana = 'ajustar', antes = false, sucio = false;
+const $ = (id) => document.getElementById(id);
+const vid = $('vid'), lienzo = $('lienzo');
+
+// ------------------------------------------------------------------ WebGL (color_gl.js)
+const GL = crearColorGL(lienzo);
+function dibujar() { GL.dibujar(A, estado?.cara, vid.currentTime, antes); }
+function subirCuadro() { saltarCortes(); if (GL.subir(vid)) { dibujar(); actualizarTiempo(); } }
+function bucle() { subirCuadro(); if (!vid.paused) (vid.requestVideoFrameCallback ? vid.requestVideoFrameCallback(bucle) : requestAnimationFrame(bucle)); }
+vid.addEventListener('play', () => { $('play').textContent = '❚❚'; bucle(); });
+vid.addEventListener('pause', () => { $('play').textContent = '▶'; });
+vid.addEventListener('seeked', subirCuadro);
+vid.addEventListener('loadeddata', subirCuadro);
+vid.addEventListener('ended', () => { if (cortes) vid.currentTime = cortes[0].a; });
+
+// ------------------------------------------------------------------ tiempo
+const fmt = (s) => `${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4, '0')}`;
+function actualizarTiempo() {
+  const d = vid.duration || 0; $('tiempo').textContent = `${fmt(vid.currentTime)} / ${fmt(d)}`;
+  if (!arrastrando) $('linea').value = d ? Math.round(vid.currentTime/d*1000) : 0;
+  if (typeof marcarPalabra === 'function') marcarPalabra();
+  const cab = $('cabezal'); if (cab && d) cab.style.left = (vid.currentTime / d * 100) + '%';
+}
+let arrastrando = false;
+$('linea').addEventListener('input', (e) => { arrastrando = true; vid.currentTime = e.target.value/1000*(vid.duration || 0); });
+$('linea').addEventListener('change', () => { arrastrando = false; });
+$('play').onclick = () => (vid.paused ? vid.play() : vid.pause());
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  if (e.key === 'b' || e.key === 'B') ponerAntes(true);
+  if (estado?.etapa === 'solo') {
+    if (e.key === 's' || e.key === 'S') dividir();
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); borrarTrozo(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); deshacerC(); }
+  }
+  if (e.key === 'ArrowRight') vid.currentTime = Math.min(vid.duration, vid.currentTime + 1/30);
+  if (e.key === 'ArrowLeft') vid.currentTime = Math.max(0, vid.currentTime - 1/30);
+});
+document.addEventListener('keyup', (e) => { if (e.key === 'b' || e.key === 'B') ponerAntes(false); });
+function ponerAntes(v) { antes = v; $('etiqueta').style.display = v ? 'block' : 'none'; $('antes').classList.toggle('activo', v); dibujar(); }
+$('antes').addEventListener('pointerdown', () => ponerAntes(true));
+for (const ev of ['pointerup', 'pointerleave']) $('antes').addEventListener(ev, () => ponerAntes(false));
+
+// ------------------------------------------------------------------ panel
+function pintarPestanas() {
+  const p = estado.etapa === 'solo' ? {cortes: {nombre: 'Cortes'}, ...CONTROLES} : {...CONTROLES}; if (estado.etapa === 'final' && estado.palabras) p.textos = {nombre: 'Textos'};
+  $('pestanas').innerHTML = '';
+  for (const k in p) {
+    const b = document.createElement('button'); b.textContent = p[k].nombre; b.className = k === pestana ? 'on' : '';
+    b.onclick = () => { pestana = k; pintarPestanas(); pintarCuerpo(); }; $('pestanas').appendChild(b);
+  }
+}
+function fila(clave, etiqueta, ayuda, min = -100, max = 100) {
+  const d = document.createElement('div'); d.className = 'fila' + (A[clave] !== CERO[clave] ? ' cambiada' : '');
+  d.innerHTML = `<label ${ayuda ? `title="${ayuda}"` : ''}>${etiqueta}</label><span class="num">${A[clave]}</span><input type="range" min="${min}" max="${max}" step="1" value="${A[clave]}">`;
+  const r = d.querySelector('input'), n = d.querySelector('.num');
+  r.addEventListener('input', () => { A[clave] = +r.value; n.textContent = r.value; d.classList.toggle('cambiada', A[clave] !== CERO[clave]); marcarSucio(); dibujar(); });
+  const reset = () => { A[clave] = CERO[clave]; r.value = A[clave]; n.textContent = A[clave]; d.classList.remove('cambiada'); marcarSucio(); dibujar(); };
+  d.querySelector('label').addEventListener('dblclick', reset); r.addEventListener('dblclick', reset);
+  return d;
+}
+function pintarCuerpo() {
+  const c = $('cuerpo'); c.innerHTML = '';
+  if (pestana === 'textos') return pintarTextos(c);
+  if (pestana === 'cortes') return pintarCortes(c);
+  for (const [titulo, filas] of CONTROLES[pestana].grupos) {
+    const g = document.createElement('div'); g.className = 'grupo';
+    const h = document.createElement('h4'); h.innerHTML = `<span>${titulo}</span><a>Restablecer</a>`;
+    h.querySelector('a').onclick = () => { for (const f of filas) A[f[0]] = CERO[f[0]]; marcarSucio(); pintarCuerpo(); dibujar(); };
+    g.appendChild(h);
+    for (const f of filas) g.appendChild(fila(f[0], f[1], f[2], f[3] ?? -100, f[4] ?? 100));
+    c.appendChild(g);
+  }
+  const nota = document.createElement('p'); nota.className = 'nota';
+  nota.textContent = pestana === 'retoque' && !(estado.cara && estado.cara.piel) ? 'No se encontró la cara en este video: el retoque no está disponible.'
+    : 'Doble clic en una barra la vuelve a 0. Mantén «Antes / después» (o la tecla B) para comparar.';
+  if (estado.etapa === 'final' && pestana !== 'textos') nota.textContent += ' En esta vista el color también se ve sobre los textos; al exportar, textos, gráficos e íconos quedan con sus colores originales.';
+  c.appendChild(nota);
+}
+function pintarTextos(c) {
+  const g = document.createElement('div'); g.className = 'grupo';
+  g.innerHTML = `<h4><span>Subtítulos</span><a>Deshacer cambios</a></h4><p class="nota" style="margin-top:0">Corrige una palabra y aprieta «Exportar nueva versión». Clic en una palabra para ir a ese momento. Solo cambia el texto: estilo, tiempos, gráficos e íconos quedan igual.</p>`;
+  g.querySelector('a').onclick = () => { textos = {}; marcarSucio(); pintarCuerpo(); };
+  const cont = document.createElement('div'); cont.className = 'palabras';
+  estado.palabras.forEach((w, i) => {
+    const inp = document.createElement('input'); inp.type = 'text'; inp.value = textos[i] ?? w.p; inp.dataset.i = i;
+    inp.size = Math.max(2, inp.value.length); inp.className = textos[i] != null ? 'mod' : '';
+    inp.onfocus = () => { vid.currentTime = w.i + .01; };
+    inp.oninput = () => { inp.size = Math.max(2, inp.value.length); if (inp.value === w.p) delete textos[i]; else textos[i] = inp.value; inp.className = textos[i] != null ? 'mod' : ''; marcarSucio(); };
+    cont.appendChild(inp);
+  });
+  g.appendChild(cont); c.appendChild(g);
+}
+function marcarPalabra() {
+  if (pestana !== 'textos' || !estado?.palabras) return;
+  const t = vid.currentTime;
+  document.querySelectorAll('.palabras input').forEach((el) => { const w = estado.palabras[+el.dataset.i]; el.classList.toggle('ahora', t >= w.i && t < w.f + .05); });
+}
+function marcarSucio() { sucio = true; $('estadoGuardado').textContent = 'Cambios sin guardar.'; }
+
+
+// ------------------------------------------------------------------ cortes (solo en el modo «solo color»)
+let cortes = null, selC = 0, histC = [];
+const indiceEn = (t) => (cortes ? cortes.findIndex((s) => t >= s.a - 1e-3 && t < s.b - 1e-3) : -1);
+const snapC = () => { histC.push(JSON.stringify(cortes)); if (histC.length > 60) histC.shift(); };
+function saltarCortes() {
+  if (!cortes || estado?.etapa !== 'solo' || arrastrando) return;
+  const t = vid.currentTime; if (indiceEn(t) >= 0) return;
+  const sig = cortes.find((s) => s.a > t);
+  if (sig) vid.currentTime = sig.a; else { vid.pause(); vid.currentTime = Math.max(0, cortes[cortes.length - 1].b - 0.05); }
+}
+function cambioC() { marcarSucio(); pintarCuerpo(); }
+function actual() { const i = indiceEn(vid.currentTime); return i >= 0 ? i : Math.min(selC, cortes.length - 1); }
+function dividir() {
+  if (!cortes) return; const t = vid.currentTime, i = indiceEn(t);
+  if (i < 0 || t - cortes[i].a < 0.1 || cortes[i].b - t < 0.1) return;
+  snapC(); cortes.splice(i, 1, {a: cortes[i].a, b: t}, {a: t, b: cortes[i].b}); selC = i + 1; cambioC();
+}
+function borrarTrozo() {
+  if (!cortes) return;
+  if (cortes.length <= 1) return aviso('No se puede borrar', 'Es el único trozo que queda. Usa «Deshacer cortes» si quieres volver atrás.');
+  snapC(); cortes.splice(actual(), 1); selC = Math.min(selC, cortes.length - 1); cambioC();
+  vid.currentTime = cortes[selC].a;
+}
+function empezarAqui() { if (!cortes) return; const t = vid.currentTime; if (t >= cortes[cortes.length - 1].b - 0.1) return; snapC();
+  cortes = cortes.filter((s) => s.b > t + 0.05).map((s) => (s.a < t ? {a: t, b: s.b} : s)); selC = 0; cambioC(); }
+function terminarAqui() { if (!cortes) return; const t = vid.currentTime; if (t <= cortes[0].a + 0.1) return; snapC();
+  cortes = cortes.filter((s) => s.a < t - 0.05).map((s) => (s.b > t ? {a: s.a, b: t} : s)); selC = cortes.length - 1; cambioC(); }
+function deshacerC() { if (!histC.length) return; cortes = JSON.parse(histC.pop()); selC = Math.min(selC, cortes.length - 1); cambioC(); }
+function pintarCortes(c) {
+  const d = vid.duration || 1, total = cortes.reduce((x, s) => x + (s.b - s.a), 0);
+  const g = document.createElement('div'); g.className = 'grupo';
+  g.innerHTML = `<h4><span>Cortar el clip</span></h4>
+   <p class="nota" style="margin:0 0 8px">Pon el cursor donde quieras cortar y aprieta <b>Dividir</b> (tecla S). Elige un trozo y bórralo (Supr): al reproducir se salta lo borrado.</p>
+   <div id="tira" style="position:relative;height:30px;background:#1b1b1b;border-radius:6px;overflow:hidden;cursor:pointer;margin-bottom:10px"></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+     <button id="cDiv">Dividir aquí (S)</button><button id="cBor">Borrar trozo (Supr)</button>
+     <button id="cIni">Empezar aquí</button><button id="cFin">Terminar aquí</button>
+     <button id="cDes" style="grid-column:1 / 3">Deshacer cortes (Cmd+Z)</button></div>`;
+  const tira = g.querySelector('#tira');
+  cortes.forEach((s, i) => { const b = document.createElement('div');
+    b.style.cssText = `position:absolute;top:3px;bottom:3px;left:${s.a / d * 100}%;width:${(s.b - s.a) / d * 100}%;border-radius:4px;background:${i === actual() ? '#7c5cff' : '#4a4a66'};box-shadow:0 0 0 1px #0008`;
+    tira.appendChild(b); });
+  const cab = document.createElement('div'); cab.id = 'cabezal';
+  cab.style.cssText = `position:absolute;top:0;bottom:0;width:2px;background:#fff;left:${vid.currentTime / d * 100}%`; tira.appendChild(cab);
+  tira.onclick = (e) => { const r = tira.getBoundingClientRect(); vid.currentTime = (e.clientX - r.left) / r.width * d; selC = Math.max(0, indiceEn(vid.currentTime)); pintarCuerpo(); };
+  g.querySelector('#cDiv').onclick = dividir; g.querySelector('#cBor').onclick = borrarTrozo; g.querySelector('#cIni').onclick = empezarAqui;
+  g.querySelector('#cFin').onclick = terminarAqui; g.querySelector('#cDes').onclick = deshacerC;
+  c.appendChild(g);
+  const l = document.createElement('div'); l.className = 'grupo';
+  l.innerHTML = `<h4><span>Trozos</span><span style="font-weight:400">Queda: ${fmt(total)}</span></h4>`;
+  cortes.forEach((s, i) => { const f = document.createElement('div'); f.className = 'fila' + (i === actual() ? ' cambiada' : '');
+    f.style.cursor = 'pointer'; f.innerHTML = `<label style="cursor:pointer">Trozo ${i + 1}</label><span class="num" style="width:auto">${fmt(s.a)} → ${fmt(s.b)}</span>`;
+    f.onclick = () => { selC = i; vid.currentTime = s.a; pintarCuerpo(); }; l.appendChild(f); });
+  c.appendChild(l);
+}
+
+// ------------------------------------------------------------------ guardar / listo / exportar
+async function guardar(aprobado) {
+  const r = await fetch('/api/guardar', {method: 'POST', body: JSON.stringify({ajustes: A, textos, aprobado, cortes: estado.etapa === 'solo' ? cortes : undefined})}).then((r) => r.json());
+  sucio = false; $('estadoGuardado').textContent = `Guardado en ${r.archivo}`; return r;
+}
+function aviso(t, p, log = null, boton = 'Cerrar') {
+  $('avisoT').textContent = t; $('avisoP').textContent = p; $('avisoB').textContent = boton;
+  $('avisoLog').classList.toggle('oculto', log == null); if (log != null) $('avisoLog').textContent = log;
+  $('aviso').style.display = 'flex';
+}
+$('avisoB').onclick = () => { $('aviso').style.display = 'none'; };
+$('resetTodo').onclick = () => { A = {...CERO}; textos = {}; marcarSucio(); pintarCuerpo(); dibujar(); };
+$('guardar').onclick = () => guardar(false);
+$('listo').onclick = async () => {
+  vid.pause(); await guardar(true);
+  aviso('¡Listo!', estado.etapa === 'solo'
+    ? 'Guardé tus ajustes. Si quieres el video con estos cambios, aprieta «Exportar video». Ya puedes cerrar esta pestaña.'
+    : estado.etapa === 'final'
+    ? 'Guardé tus cambios. Si quieres el video con estos cambios, aprieta «Exportar nueva versión». Ya puedes cerrar esta pestaña.'
+    : 'Guardé tus ajustes. Vuelve a Claude Code y escribe «listo» para que siga con el video. Ya puedes cerrar esta pestaña.');
+};
+$('exportar').onclick = async () => {
+  vid.pause(); await guardar(true);
+  await fetch('/api/exportar', {method: 'POST', body: '{}'});
+  aviso('Exportando…', 'Esto lo hace tu computador, sin usar Claude. Puede tardar unos minutos.', '…', 'Esperar en segundo plano');
+  const t = setInterval(async () => {
+    const s = await fetch('/api/tarea').then((r) => r.json());
+    $('avisoLog').textContent = s.log.split('\n').slice(-12).join('\n');
+    if (s.estado === 'listo' && estado.etapa === 'solo') { clearInterval(t); aviso('Video listo', `Quedó en ${s.version}. Tu original no se tocó.`, s.log.split('\n').slice(-4).join('\n')); }
+    else if (s.estado === 'listo') { clearInterval(t); aviso('Nueva versión lista', `Quedó en ${s.version}. La estás viendo ahora.`, s.log.split('\n').slice(-4).join('\n'));
+      A = {...CERO}; textos = {}; vid.src = '/resultado?' + Date.now(); pintarCuerpo(); }
+    if (s.estado === 'error') { clearInterval(t); aviso('No se pudo exportar', 'Copia este error y pásaselo a Claude Code:', s.log.slice(-1500)); }
+  }, 1500);
+};
+window.addEventListener('beforeunload', (e) => { if (sucio) { e.preventDefault(); e.returnValue = ''; } });
+
+// ------------------------------------------------------------------ inicio
+(async () => {
+  estado = await fetch('/api/estado').then((r) => r.json());
+  A = {...CERO, ...estado.ajustes}; textos = estado.textos || {};
+  $('titulo').textContent = estado.titulo + (estado.etapa === 'final' ? ' · detalles finales' : estado.etapa === 'solo' ? ' · solo color y retoque' : ' · color y luz');
+  if (estado.etapa === 'final' || estado.etapa === 'solo') { $('exportar').classList.remove('oculto'); $('listo').textContent = 'Guardar y cerrar'; }
+  if (estado.etapa === 'solo') { $('exportar').textContent = 'Exportar video'; $('estadoGuardado').textContent = '0 en todo = tu video con tu look de color (ya convertido de HDR).'; }
+  if (estado.etapa === 'solo') { pestana = 'cortes'; vid.addEventListener('loadedmetadata', () => { cortes = estado.cortes && estado.cortes.length ? estado.cortes : [{a: 0, b: vid.duration}]; pintarPestanas(); pintarCuerpo(); }, {once: true}); }
+  pintarPestanas(); if (estado.etapa !== 'solo') pintarCuerpo();
+  vid.src = '/video';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+Aquí aparecen tus videos terminados, listos para subir (vertical 1080x1920, 30 fps, MP4).
+
+Cada versión tiene su número: Clase_v1.mp4, Clase_v2.mp4...
+Nunca se borra ni se reemplaza una versión anterior.
+
+Si quieres cambiar algo a mano sin gastar créditos, abre el editor:
+doble clic en "Abrir editor.command" (Mac) o "Abrir editor.bat" (Windows).

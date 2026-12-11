@@ -1,0 +1,26 @@
+# Lo que instala herramientas/instalar.py (no se sube: cada persona lo descarga)
+herramientas/.venv/
+herramientas/.node/
+herramientas/node_modules/
+herramientas/remotion/node_modules/
+herramientas/fuentes/
+herramientas/modelos/
+herramientas/sfx/
+__pycache__/
+*.pyc
+
+# Tus videos y tu trabajo (son tuyos, no se suben)
+videos sin editar/*
+!videos sin editar/LEEME.txt
+resultados/*
+!resultados/LEEME.txt
+estilo/*
+!estilo/LEEME.txt
+trabajo/
+
+# Varios
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.log

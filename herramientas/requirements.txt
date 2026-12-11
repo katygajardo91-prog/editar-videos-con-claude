@@ -1,0 +1,4 @@
+# Python (se instala solo con herramientas/instalar.py dentro de herramientas/.venv)
+faster-whisper>=1.0
+numpy>=1.26
+opencv-contrib-python-headless>=4.9

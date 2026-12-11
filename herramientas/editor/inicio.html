@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor de videos</title>
+<style>
+  :root { --fondo:#111113; --panel:#1b1b1f; --borde:#2b2b31; --texto:#ececf1; --suave:#9a9aa6; --acento:#7c5cff; }
+  * { box-sizing:border-box; } body { margin:0; background:var(--fondo); color:var(--texto); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:36px 20px 60px; } h1 { font-size:24px; margin:0 0 4px; } .sub { color:var(--suave); margin:0 0 28px; }
+  h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--suave); margin:30px 0 10px; }
+  .item { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--borde); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+  .item .n { font-weight:600; } .item .c { color:var(--suave); font-size:13px; } .item .esp { flex:1; }
+  button, label.boton { background:#2a2a31; color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button.primario, label.boton.primario { background:var(--acento); border-color:var(--acento); font-weight:600; } button:disabled { opacity:.5; cursor:default; }
+  .vacio { color:var(--suave); background:var(--panel); border:1px dashed var(--borde); border-radius:10px; padding:16px; }
+  #zona { border:2px dashed var(--borde); border-radius:12px; padding:26px; text-align:center; color:var(--suave); background:var(--panel); }
+  #zona.sobre { border-color:var(--acento); color:var(--texto); }
+  pre { background:#0b0b0d; border:1px solid var(--borde); border-radius:8px; padding:10px; font-size:12px; max-height:160px; overflow:auto; white-space:pre-wrap; }
+  .oculto { display:none !important; } progress { width:100%; }
+</style></head>
+<body><main>
+  <h1>Editor de videos</h1>
+  <p class="sub">Todo esto corre en tu computador. No usa a Claude ni créditos.</p>
+
+  <h2>Reels listos para editar</h2>
+  <div id="reels"></div>
+
+  <h2>Solo color, luz y retoque (y cortar el clip)</h2>
+  <div id="zona">
+    <p style="margin:0 0 12px">Arrastra aquí un video, o elígelo.<br><span style="font-size:13px">Sin subtítulos ni gráficos: solo cortar, arreglar luz y color, y retocar. Tu original no se toca (se guarda una copia de trabajo).</span></p>
+    <label class="boton primario">Elegir video<input id="archivo" type="file" accept="video/*,.mov,.mp4,.m4v" style="display:none"></label>
+  </div>
+  <div id="progreso" class="oculto" style="margin-top:12px"><p id="progTxt" style="margin:0 0 6px"></p><progress id="barra" max="100" value="0"></progress><pre id="log" class="oculto"></pre></div>
+  <div id="solos" style="margin-top:14px"></div>
+  <p id="err" style="color:#ff8a8a"></p>
+</main>
+<script>
+const $ = (i) => document.getElementById(i);
+const post = (u, d) => fetch(u, {method: 'POST', body: JSON.stringify(d || {})}).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Error'); return j; });
+function fila(n, c, texto, onclick) {
+  const d = document.createElement('div'); d.className = 'item';
+  d.innerHTML = `<div><div class="n"></div><div class="c"></div></div><span class="esp"></span><button class="primario"></button>`;
+  d.querySelector('.n').textContent = n; d.querySelector('.c').textContent = c; const b = d.querySelector('button'); b.textContent = texto;
+  b.onclick = async () => { b.disabled = true; b.textContent = 'Abriendo…'; $('err').textContent = ''; try { location.href = (await onclick()).url; } catch (e) { $('err').textContent = e.message; b.disabled = false; b.textContent = texto; } };
+  return d;
+}
+async function lista() {
+  const l = await fetch('/api/lista').then((r) => r.json());
+  $('reels').innerHTML = ''; $('solos').innerHTML = '';
+  if (!l.reels.length) $('reels').innerHTML = '<div class="vacio">Aún no hay reels listos. Cuando Claude Code termine uno, aparece aquí para que lo edites.</div>';
+  l.reels.forEach((r) => $('reels').appendChild(fila(r.nombre, `Preparado ${r.cuando}${r.conCambios ? ' · con cambios guardados' : ''}`, 'Editar', () => post('/api/abrir', {tipo: 'reel', estado: r.estado}))));
+  if (l.solo.length) { const h = document.createElement('h2'); h.textContent = 'Videos de solo color anteriores'; $('solos').appendChild(h);
+    l.solo.forEach((s) => $('solos').appendChild(fila(s.nombre, `Subido ${s.cuando}`, 'Seguir editando', () => post('/api/abrir', {tipo: 'solo', dir: s.dir})))); }
+}
+function subir(file) {
+  $('err').textContent = ''; $('progreso').classList.remove('oculto'); $('log').classList.add('oculto'); $('progTxt').textContent = `Subiendo ${file.name}…`; $('barra').value = 0;
+  const x = new XMLHttpRequest(); x.open('POST', '/api/subir?nombre=' + encodeURIComponent(file.name));
+  x.upload.onprogress = (e) => { if (e.lengthComputable) $('barra').value = e.loaded / e.total * 100; };
+  x.onerror = () => { $('err').textContent = 'Se cortó la subida.'; };
+  x.onload = async () => {
+    const j = JSON.parse(x.responseText); if (x.status !== 200) { $('err').textContent = j.error; $('progreso').classList.add('oculto'); return; }
+    try { await post('/api/preparar', {dir: j.dir}); } catch (e) { $('err').textContent = e.message; return; }
+    $('progTxt').textContent = 'Preparando el video (esto tarda un poco)…'; $('barra').removeAttribute('value'); $('log').classList.remove('oculto');
+    const t = setInterval(async () => {
+      const p = await fetch('/api/prep').then((r) => r.json()); $('log').textContent = p.log.split('\n').slice(-6).join('\n');
+      if (p.estado === 'listo') { clearInterval(t); $('progTxt').textContent = 'Listo, abriendo el editor…'; try { location.href = (await post('/api/abrir', {tipo: 'solo', dir: j.dir})).url; } catch (e) { $('err').textContent = e.message; } }
+      if (p.estado === 'error') { clearInterval(t); $('err').textContent = 'No pude preparar el video. Copia lo de arriba y pásaselo a Claude Code.'; }
+    }, 1200);
+  };
+  x.send(file);
+}
+$('archivo').onchange = (e) => e.target.files[0] && subir(e.target.files[0]);
+const z = $('zona');
+z.ondragover = (e) => { e.preventDefault(); z.classList.add('sobre'); }; z.ondragleave = () => z.classList.remove('sobre');
+z.ondrop = (e) => { e.preventDefault(); z.classList.remove('sobre'); if (e.dataTransfer.files[0]) subir(e.dataTransfer.files[0]); };
+lista();
+</script></body></html>

@@ -1,0 +1,135 @@
+{
+ "nombre": "Natural (neutro)",
+ "version": "1.0",
+ "estado": "Perfil de partida del kit. En el primer video Claude lo ajusta a lo que la persona pide y guarda su versión en estilo/perfil-color.json.",
+ "nota": "Objetivos visuales y LÍMITES, no parámetros fijos. El motor mide cada grabación y solo corrige lo que cae fuera de la ventana: si la toma ya está bien, casi no la toca. Medidas en Oklab (L 0-1, C croma, h tono en grados), sobre la imagen SDR BT.709 final.",
+ "objetivos": {
+  "cara_L": {
+   "ventana": [
+    0.7,
+    0.78
+   ],
+   "ideal": 0.74,
+   "nota": "solo informativo; la exposición se decide con mejilla_iluminada_L"
+  },
+  "cara_sobre_fondo_L": {
+   "ventana": [
+    0.06,
+    0.22
+   ]
+  },
+  "piel_C": {
+   "ventana": [
+    0.06,
+    0.11
+   ]
+  },
+  "piel_h": {
+   "ventana": [
+    30,
+    50
+   ],
+   "ideal": 40
+  },
+  "negro_L_p1": {
+   "ventana": [
+    0.015,
+    0.08
+   ]
+  },
+  "blanco_L_p99": {
+   "ventana": [
+    0.86,
+    0.95
+   ]
+  },
+  "contraste_L_std": {
+   "ventana": [
+    0.19,
+    0.26
+   ],
+   "nota": "solo se corrige si sale de la ventana con margen (-0.02/+0.03)"
+  },
+  "escena_C_p75": {
+   "ventana": [
+    0.04,
+    0.07
+   ],
+   "nota": "solo se SUBE si la escena viene lavada; ropa o escenario con color no se desaturan"
+  },
+  "neutros_ab": {
+   "caja_a": [
+    -0.004,
+    0.006
+   ],
+   "caja_b": [
+    -0.002,
+    0.014
+   ],
+   "nota": "blancos/grises dentro de la caja = naturales (crema o luz apenas cálida): no se tocan. Fuera: se corrige el exceso al 80 %. Nunca se lleva a azul."
+  },
+  "escena_C_p99_max": 0.3,
+  "mejilla_iluminada_L": {
+   "ventana": [
+    0.77,
+    0.84
+   ]
+  },
+  "mejilla_sombra_L": {
+   "minimo": 0.64,
+   "nota": "el lado en sombra se levanta con luz local (módulo D), no con exposición global"
+  }
+ },
+ "limites_seguridad": {
+  "balance_max_correccion_ab": 0.03,
+  "balance_fraccion": 0.8,
+  "exposicion_factor": [
+   0.55,
+   1.8
+  ],
+  "negro_bajar_max": 0.06,
+  "contraste_max": 0.3,
+  "vibrance_max": 0.25,
+  "piel_croma_factor": [
+   0.9,
+   1.2
+  ],
+  "piel_giro_max_grados": 6,
+  "luz_cara_max_L": 0.06,
+  "ojeras_max_L": 0.05,
+  "retoque_max": 0.7
+ },
+ "modulos": {
+  "A_normalizacion": {
+   "activo": true,
+   "hdr_npl": 203,
+   "hombro_luces": 0.7,
+   "desat_luces": 0.35,
+   "gamma_salida": 2.4
+  },
+  "B_primaria": {
+   "activo": true
+  },
+  "C_selectiva": {
+   "activo": true
+  },
+  "D_luz_cara": {
+   "activo": true,
+   "intensidad": 0.6,
+   "brillo": 0.65,
+   "brillo_umbral": 0.82
+  },
+  "E_retoque": {
+   "activo": true,
+   "intensidad": 0.2,
+   "ojeras": 0.5,
+   "manchas_color": 0.35,
+   "nota": "retoque suave por defecto (0,2). Más alto (hasta 0,7) o apagado (activo: false) según lo que pida la persona."
+  },
+  "F_temporal": {
+   "suavizado_cara": 0.45,
+   "retencion_cuadros": 8,
+   "fundido_cuadros": 10
+  }
+ }
+}

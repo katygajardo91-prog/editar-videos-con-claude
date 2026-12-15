@@ -1,23 +1,28 @@
-"""Descarga pictogramas para las fichas al costado a estilo/iconos/.
+"""Descarga pictogramas para las fichas al costado y las animaciones a <carpeta de estilo>/iconos/.
 
 Fuente: Lucide (lucide.dev, licencia ISC: libre, también para uso comercial).
-Uso: python herramientas/icono.py users brain clock ...   (nombres en https://lucide.dev/icons)
-Los deja en tinta oscura (#23232A) para que se lean sobre la ficha blanca.
+Uso: python herramientas/icono.py [--estilo "estilo 2"] users brain clock ...   (nombres en https://lucide.dev/icons)
+Los deja en tinta oscura (#23232A) para que se lean sobre la ficha blanca (sobre fondo oscuro, Reel.tsx los aclara).
+Sin --estilo van a «estilo 1».
 """
 import os
 import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from comun import PROYECTO
+from comun import carpeta_estilo
 
 VERSION = "1.89.0"
-DESTINO = os.path.join(PROYECTO, "estilo", "iconos")
 
 
 def main():
+    args = sys.argv[1:]
+    estilo = None
+    if "--estilo" in args:
+        k = args.index("--estilo"); estilo = args[k + 1]; del args[k:k + 2]
+    DESTINO = os.path.join(carpeta_estilo(estilo), "iconos")
     os.makedirs(DESTINO, exist_ok=True)
-    for n in sys.argv[1:]:
+    for n in args:
         dest = os.path.join(DESTINO, n + ".svg")
         if os.path.exists(dest) and os.path.getsize(dest) > 0:
             print("ya está:", n)

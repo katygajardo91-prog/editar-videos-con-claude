@@ -2,10 +2,12 @@
 
 Uso: python herramientas/render.py trabajo/<nombre>/plan.json --base trabajo/<nombre>/base.mp4 [--nombre <nombre>]
                                     [--salida resultados/x.mp4] [--desde 0 --hasta 5]  (un tramo, para probar)
+                                    [--cuadros 1.5 6 12.2]  (solo fotogramas PNG, para mirarlos ANTES de exportar)
 - Completa el plan con los valores por defecto (y lo vuelve a guardar así). Si el estilo no fija `zoomOrigen`, mide
   dónde está la cara y centra ahí el zoom; avisa si la barbilla queda cerca de los subtítulos.
-- Arma trabajo/<nombre>/public/ con: base.mp4 (el video ya cortado), voz.wav, fonts/ (herramientas/fuentes + estilo/fuentes),
-  sfx/ (herramientas/sfx) e iconos/ (estilo/logos + estilo/iconos).
+- Arma trabajo/<nombre>/public/ con: base.mp4 (el video ya cortado), voz.wav, fonts/ (herramientas/fuentes + fuentes/ de la
+  carpeta de estilo), sfx/ (herramientas/sfx) e iconos/ (logos/ + iconos/ de la carpeta de estilo).
+- La carpeta de estilo es la de `plan.carpetaEstilo` («estilo 1» o «estilo 2»), o la de --estilo. Por defecto «estilo 1».
 - Sin --salida guarda en resultados/<nombre>_v<N>.mp4 con N = siguiente versión libre (nunca pisa una versión anterior).
 """
 import argparse
@@ -17,7 +19,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from comun import FFMPEG, FFPROBE, HERR, NODE, PROYECTO
+from comun import FFMPEG, FFPROBE, HERR, NODE, PROYECTO, carpetas_recursos
 from cara import medir_cara
 
 REMOTION = os.path.join(HERR, "remotion")
@@ -39,16 +41,22 @@ def completar(plan, dur_base):
 def ajustar_a_la_cara(plan, base):
     """Si el estilo no fija el punto del zoom, lo pone en la cara (así acercar no la empuja hacia los subtítulos)."""
     est = plan.setdefault("estilo", {})
-    m = medir_cara(base, plan["duracion"])
+    m = medir_cara(base, plan["duracion"], frente=True)
     if m is None:
         return
-    nariz, barbilla = m
+    nariz, barbilla, frente = m
     if "zoomOrigen" not in est:
         est["zoomOrigen"] = round(nariz, 3)
         print(f"zoom centrado en la cara (altura {nariz:.0%})", flush=True)
     o, z = est["zoomOrigen"], max([t.get("zoom", 1.0) for t in plan["tramos"]] + [1.0])
     barbilla_z = o + (barbilla - o) * z
     subs = (est.get("subtitulos") or {}).get("alto", 0.68)
+    if subs < nariz:  # subtítulos arriba de la cara (formato mitad): que no bajen hasta la frente
+        frente_z = o + (frente - o) * z
+        if subs + 0.02 > frente_z:
+            print(f"AVISO: los subtítulos ({subs:.0%}) llegan a la frente ({frente_z:.0%}): revisa los cuadros; si la tapan, "
+                  f"sube estilo.subtitulos.alto o baja la persona con recortar_persona.py --nariz.", flush=True)
+        return
     if barbilla_z > subs - 0.04:
         print(f"AVISO: la barbilla llega al {barbilla_z:.0%} del alto y los subtítulos están al {subs:.0%}: "
               f"revisa los cuadros; si la tapan, sube la cara con herramientas/encuadrar.py (antes de cortar) o baja estilo.subtitulos.alto.", flush=True)
@@ -83,6 +91,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan"); ap.add_argument("--base", required=True); ap.add_argument("--nombre"); ap.add_argument("--salida")
     ap.add_argument("--desde", type=float); ap.add_argument("--hasta", type=float)
+    ap.add_argument("--cuadros", type=float, nargs="+", help="solo fotogramas PNG en estos segundos (no exporta el video)")
+    ap.add_argument("--estilo", help="carpeta de estilo («estilo 1» o «estilo 2»); por defecto la del plan")
     a = ap.parse_args()
     plan_path = os.path.abspath(a.plan)
     carpeta = os.path.dirname(plan_path)
@@ -101,14 +111,25 @@ def main():
     subprocess.run([FFMPEG, "-v", "error", "-y", "-i", base, "-vn", "-c:a", "pcm_s16le", "-ar", "48000",
                     os.path.join(pub, "voz.wav")], check=True)
     copiar_dentro(os.path.join(HERR, "fuentes"), os.path.join(pub, "fonts"), lambda f: f.lower().endswith((".ttf", ".otf", ".woff2")))
-    copiar_dentro(os.path.join(PROYECTO, "estilo", "fuentes"), os.path.join(pub, "fonts"), lambda f: f.lower().endswith((".ttf", ".otf", ".woff2")))
+    estilo = a.estilo or plan.get("carpetaEstilo")
+    # se copian primero las otras carpetas y al final la elegida: si un archivo se llama igual, gana el de la elegida
+    for d in reversed(carpetas_recursos("fuentes", estilo)):
+        copiar_dentro(d, os.path.join(pub, "fonts"), lambda f: f.lower().endswith((".ttf", ".otf", ".woff2")))
     copiar_dentro(os.path.join(HERR, "sfx"), os.path.join(pub, "sfx"), lambda f: f.endswith(".wav"))
     for sub in ("logos", "iconos"):
-        copiar_dentro(os.path.join(PROYECTO, "estilo", sub), os.path.join(pub, "iconos"), lambda f: f.lower().endswith((".png", ".svg", ".jpg")))
-        copiar_dentro(os.path.join(PROYECTO, "estilo", sub), os.path.join(pub, "logos"), lambda f: f.lower().endswith((".png", ".svg")))
+        for d in reversed(carpetas_recursos(sub, estilo)):
+            copiar_dentro(d, os.path.join(pub, "iconos"), lambda f: f.lower().endswith((".png", ".svg", ".jpg")))
+            copiar_dentro(d, os.path.join(pub, "logos"), lambda f: f.lower().endswith((".png", ".svg")))
 
     props = os.path.join(carpeta, "props.json")
     json.dump({"plan": plan}, open(props, "w", encoding="utf-8"), ensure_ascii=False)
+    if a.cuadros:
+        dest = os.path.abspath(a.salida) if a.salida else os.path.join(carpeta, "cuadros")
+        print("dibujando fotogramas…", flush=True)
+        subprocess.run([NODE, os.path.join(REMOTION, "cuadros.mjs"), props, pub, dest, *[str(t) for t in a.cuadros]],
+                       cwd=REMOTION, check=True)
+        print("LISTO:", dest)
+        return
     salida = os.path.abspath(a.salida) if a.salida else siguiente_version(nombre)
     tmp = salida + ".render.mp4"
     extra = []

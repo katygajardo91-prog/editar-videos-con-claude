@@ -14,8 +14,11 @@ videos sin editar/*
 !videos sin editar/LEEME.txt
 resultados/*
 !resultados/LEEME.txt
-estilo/*
-!estilo/LEEME.txt
+estilo/
+estilo 1/*
+!estilo 1/LEEME.txt
+estilo 2/*
+!estilo 2/LEEME.txt
 trabajo/
 
 # Varios
@@ -24,3 +27,8 @@ Thumbs.db
 .env
 .env.*
 *.log
+herramientas/package-lock.json
+herramientas/remotion/package-lock.json
+
+# Navegador que Remotion descarga solo
+.remotion/

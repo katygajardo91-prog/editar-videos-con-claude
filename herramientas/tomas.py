@@ -4,17 +4,20 @@
      python herramientas/tomas.py listar "videos sin editar"
    Agrupa por el nombre sin el número final (1 o 2 cifras: «Clase 1», «clase_02», «Clase3»). Los nombres de cámara
    con números largos (IMG_8301) NO se agrupan: son videos distintos.
+   También lista los audios aparte (m4a, mp3, wav…) y marca como «voz en off» los audios y los videos cuyo nombre
+   dice «voz off», «vozoff» o «voz en off»: esa parte se arma con herramientas/armar_fuente.py y lleva animaciones.
 
 2) Juntar las mejores partes en un solo video con color (después de transcribir cada toma y elegir los trozos):
      python herramientas/tomas.py juntar trabajo/<nombre>/tomas.json trabajo/<nombre>/<nombre>_color.mp4 [--procesos 2]
    tomas.json:
      {"fuentes": {"1": "videos sin editar/Clase1.mov", "2": "videos sin editar/Clase2.mov"},
       "planes_color": {"1": "trabajo/Clase/color/plan1.json", "2": "trabajo/Clase/color/plan2.json"},
-      "modulos": "ABCDE",
+      "modulos": "ABCDE", "estilo": "estilo 1",
       "trozos": [{"toma": "2", "desde": 0.40, "hasta": 6.10, "nota": "gancho, último intento"},
                  {"toma": "1", "desde": 12.0, "hasta": 31.5}]}
    Cada trozo se pasa por el motor de color (con el plan de SU toma) y se pegan en orden. Los tiempos son los del
    archivo original de cada toma (los de su transcripción). Sin «planes_color», el plan se calcula solo.
+   «estilo» = carpeta de estilo cuyo perfil de color se usa («estilo 1» por defecto).
    El resultado es la fuente para cortar silencios (cortar.py), igual que si fuera un solo video.
 Nunca modifica los originales.
 """
@@ -29,7 +32,9 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comun import FFMPEG, PROYECTO
 
-VIDEOS = re.compile(r"\.(mov|mp4|m4v|mkv|avi|webm|hevc)$", re.I)
+VIDEOS = re.compile(r"\.(mov|mp4|m4v|mkv|avi|webm|hevc|m4a|mp3|wav|aac|aif|aiff|caf|ogg|opus|flac)$", re.I)
+AUDIOS = re.compile(r"\.(m4a|mp3|wav|aac|aif|aiff|caf|ogg|opus|flac)$", re.I)
+VOZ_OFF = re.compile(r"voz[\s_\-.]*(en[\s_\-.]*)?off|voice[\s_\-.]*over", re.I)
 NUM_FINAL = re.compile(r"^(.*?)[\s_\-.]*\(?(\d{1,2})\)?$")
 
 
@@ -58,11 +63,11 @@ def p(x):
 
 
 def _render_trozo(args):
-    k, fuente, plan_json, modulos, desde, hasta, salida = args
+    k, fuente, plan_json, modulos, desde, hasta, salida, perfil_json = args
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "color"))
     import color_natural as C
     import motor as M
-    perfil = json.load(open(C.PERFIL, encoding="utf-8"))
+    perfil = json.load(open(perfil_json, encoding="utf-8"))
     if plan_json and os.path.exists(plan_json):
         plan = json.load(open(plan_json, encoding="utf-8"))
     else:
@@ -79,6 +84,8 @@ def juntar(cfg_json, salida, procesos=2):
     dir_trozos = os.path.join(os.path.dirname(p(salida)), "trozos")
     os.makedirs(dir_trozos, exist_ok=True)
     modulos = cfg.get("modulos", "ABCDE")
+    from comun import perfil_color
+    perfil_json = perfil_color(cfg.get("estilo"))
     # el plan de color se calcula una vez por toma (antes de repartir el trabajo)
     planes = {t: p(v) for t, v in cfg.get("planes_color", {}).items()}
     for t in {tr["toma"] for tr in cfg["trozos"]}:
@@ -89,7 +96,7 @@ def juntar(cfg_json, salida, procesos=2):
             import color_natural as C
             import motor as M
             print(f"analizando el color de la toma {t}…", flush=True)
-            plan = M.planificar(p(cfg["fuentes"][t]), json.load(open(C.PERFIL, encoding="utf-8")), verbose=False)
+            plan = M.planificar(p(cfg["fuentes"][t]), json.load(open(perfil_json, encoding="utf-8")), verbose=False)
             os.makedirs(os.path.dirname(planes[t]), exist_ok=True)
             json.dump(plan, open(planes[t], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     trabajos, archivos = [], []
@@ -99,7 +106,7 @@ def juntar(cfg_json, salida, procesos=2):
         if os.path.exists(out) and os.path.getsize(out) > 0:
             print(f"trozo {k}: ya estaba", flush=True)
             continue
-        trabajos.append((k, p(cfg["fuentes"][tr["toma"]]), planes[tr["toma"]], modulos, float(tr["desde"]), float(tr["hasta"]), out))
+        trabajos.append((k, p(cfg["fuentes"][tr["toma"]]), planes[tr["toma"]], modulos, float(tr["desde"]), float(tr["hasta"]), out, perfil_json))
     if trabajos:
         print(f"coloreando {len(trabajos)} trozos (puede tardar varios minutos)…", flush=True)
         with ProcessPoolExecutor(max_workers=max(1, procesos)) as ex:
@@ -131,7 +138,10 @@ def main():
         sys.exit(1)
     if sys.argv[1] == "listar":
         for nombre, archivos in grupos(p(sys.argv[2])).items():
-            tipo = f"{len(archivos)} tomas" if len(archivos) > 1 else "video suelto"
+            audio = all(AUDIOS.search(f) for f in archivos)
+            tipo = (f"{len(archivos)} tomas" if len(archivos) > 1 else ("audio suelto" if audio else "video suelto"))
+            if audio or VOZ_OFF.search(nombre):
+                tipo += " · VOZ EN OFF (va con animaciones)"
             print(f"{nombre}: {tipo} -> {', '.join(archivos)}")
     else:
         procesos = int(sys.argv[sys.argv.index("--procesos") + 1]) if "--procesos" in sys.argv else 2

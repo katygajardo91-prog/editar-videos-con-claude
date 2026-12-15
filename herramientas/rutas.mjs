@@ -24,3 +24,16 @@ export function abrirNavegador(url) {
   const cmd = process.platform === 'darwin' ? `open "${url}"` : WIN ? `start "" "${url}"` : `xdg-open "${url}"`;
   exec(cmd);
 }
+
+// Abre el servidor en el puerto pedido; si está ocupado (otro editor que quedó abierto), usa el siguiente libre.
+export function escuchar(srv, puerto, alAbrir, intentos = 25) {
+  const probar = (p, quedan) => {
+    const mal = (e) => {
+      if (e.code === 'EADDRINUSE' && quedan > 0) return probar(p + 1, quedan - 1);
+      console.error(`No pude abrir el editor: ${e.message}`); process.exit(1);
+    };
+    srv.once('error', mal);
+    srv.listen(p, '127.0.0.1', () => { srv.removeListener('error', mal); alAbrir(`http://localhost:${p}`, p); });
+  };
+  probar(puerto, intentos);
+}

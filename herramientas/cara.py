@@ -2,6 +2,7 @@
 
 medir_cara(video) -> (nariz, barbilla) o None si no encuentra cara:
   nariz = altura mediana de la nariz; barbilla = percentil 90 del borde de abajo de la cara (0 = arriba, 1 = abajo).
+medir_cara(video, frente=True) -> (nariz, barbilla, frente) con frente = percentil 10 del borde de arriba de la cara.
 """
 import os
 import subprocess
@@ -16,7 +17,7 @@ def duracion(video):
                                           "-of", "csv=p=0", video]).decode())
 
 
-def medir_cara(video, dur=None, n=7):
+def medir_cara(video, dur=None, n=7, frente=False):
     try:
         import numpy as np
         sys.path.insert(0, os.path.join(HERR, "color"))
@@ -24,7 +25,7 @@ def medir_cara(video, dur=None, n=7):
     except Exception:
         return None
     dur = dur or duracion(video)
-    narices, barbillas = [], []
+    narices, barbillas, frentes = [], [], []
     for k in range(n):
         t = dur * (k + 0.5) / n
         raw = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{t:.2f}", "-i", video, "-frames:v", "1",
@@ -36,8 +37,11 @@ def medir_cara(video, dur=None, n=7):
         if c is not None:
             narices.append(float(c["pts"][2][1]) / 1920)
             barbillas.append(float(c["caja"][1] + c["caja"][3]) / 1920)
+            frentes.append(float(c["caja"][1]) / 1920)
     if not narices:
         return None
+    if frente:
+        return float(np.median(narices)), float(np.percentile(barbillas, 90)), float(np.percentile(frentes, 10))
     return float(np.median(narices)), float(np.percentile(barbillas, 90))
 
 

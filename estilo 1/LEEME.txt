@@ -1,0 +1,22 @@
+Pon aquí de 3 a 5 videos de referencia del estilo que quieres.
+
+Ejemplo: videos de personas hablando a cámara, en pantalla completa, con subtítulos.
+
+Para usarlo, pide por ejemplo:
+  "Edita el video llamado mi primer reel con el estilo de la carpeta estilo 1"
+
+Luz (opcional): "luz de estudio", "bicolor vino y azul", "contraluz morado", "trazo lila" o
+"noche azul", con intensidad suave, media o fuerte. Ejemplo:
+  "Edita el video llamado mi primer reel con el estilo de la carpeta estilo 1 y luz contraluz morado, intensidad media"
+También por partes: "el hook con bicolor y el resto con luz de estudio".
+Si no dices nada: queda como siempre, sin luz agregada.
+
+Claude mira estos videos solo para aprender el ESTILO (ritmo, subtítulos, gráficos, color, formato),
+nunca para copiar su contenido ni elementos de otra marca. La primera vez te preguntará qué te gusta
+de cada referencia y guardará una ficha de estilo solo para esta carpeta.
+
+Opcional (Claude puede crearlas por ti):
+  logos/              logos de marcas o apps que nombras (PNG o SVG)
+  iconos/             dibujos simples para las fichas al costado
+  fuentes/            tus tipografías (TTF u OTF), si tienes licencia para usarlas
+  perfil-color.json   tu look de color para este estilo (lo crea Claude)

@@ -26,9 +26,9 @@ python herramientas/color_natural.py video "videos sin editar/X.mov" trabajo/X/X
 Controles: `--modulos ABCD` (sin retoque), `--retoque 0..0.7`, `--luz 0..1`.
 
 ## Perfil
-Los objetivos y límites están en un perfil JSON: `estilo/perfil-color.json` (el de la persona, si existe) o
+Los objetivos y límites están en un perfil JSON: `<carpeta de estilo>/perfil-color.json` (el de la persona para «estilo 1» o «estilo 2», si existe) o
 `herramientas/perfiles/natural.json` (neutro, el que viene con el kit). Para otro look, se copia el neutro a
-`estilo/perfil-color.json` y se cambian las ventanas de `objetivos` o las intensidades de `modulos`.
+`<carpeta de estilo>/perfil-color.json` y se cambian las ventanas de `objetivos` o las intensidades de `modulos`.
 
 ## Cosas que aprendimos (no repetir)
 - Los videos HDR del teléfono se ven lavados si se tratan como SDR: siempre pasar por el módulo A.
@@ -36,6 +36,10 @@ Los objetivos y límites están en un perfil JSON: `estilo/perfil-color.json` (e
 - Subir la exposición de toda la imagen para iluminar un lado de la cara blanquea el otro: para eso está el módulo D.
 - No copiar el color de otras escenas ni usar máscaras de piel solo por color (agarran paredes y madera).
 - Revisar en el navegador o el teléfono, no solo en QuickTime (muestra BT.709 más lavado).
+
+## Ajustes de luz (aparte)
+Los efectos de luz con estilo (Luz de estudio, Bicolor, Contraluz, Trazo, Noche azul) no están en este motor:
+van después, con `herramientas/luz.py` (paso 4b de la skill). Este motor solo deja la toma bien corregida.
 
 ## Pruebas
 `python herramientas/color/test_regresion.py [video_HDR]` (ida y vuelta al MP4, neutros, límites del perfil).

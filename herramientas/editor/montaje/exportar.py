@@ -62,7 +62,8 @@ def main(estado_json, edicion_json):
         correr([sys.executable, os.path.join(os.path.dirname(AQUI), 'aplicar_ajustes.py'), base, aj_json, con, '--cara', cara])
         os.replace(con, base)
     correr([FFMPEG, '-v', 'error', '-y', '-i', base, '-vn', '-c:a', 'pcm_s16le', '-ar', '48000', os.path.join(pub, 'voz.wav')])
-    os.link(base, os.path.join(pub, 'base.mp4')) if hasattr(os, 'link') else shutil.copyfile(base, os.path.join(pub, 'base.mp4'))
+    try: os.link(base, os.path.join(pub, 'base.mp4'))
+    except OSError: shutil.copyfile(base, os.path.join(pub, 'base.mp4'))
     # fuentes, sonidos y demás archivos del render original
     orig = p(est['public_dir'])
     for n in os.listdir(orig):
@@ -73,7 +74,7 @@ def main(estado_json, edicion_json):
     paso('3/3 Render (en tu computador, sin Claude)')
     plan = ed['plan']; plan['video'] = 'base.mp4'; plan['audio'] = 'voz.wav'
     props = os.path.join(salida_dir, 'props.json'); json.dump({'plan': plan}, open(props, 'w', encoding='utf-8'), ensure_ascii=False)
-    res = os.path.join(PROYECTO, 'resultados'); nombre = est['nombre']
+    res = os.path.join(PROYECTO, 'resultados'); os.makedirs(res, exist_ok=True); nombre = est['nombre']
     vs = [int(m.group(1)) for f in os.listdir(res) if (m := re.fullmatch(re.escape(nombre) + r'_v(\d+)\.mp4', f))]
     salida = os.path.join(res, f'{nombre}_v{max(vs, default=0) + 1}.mp4')
     remotion = os.path.join(HERR, 'remotion')

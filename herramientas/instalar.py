@@ -42,6 +42,11 @@ FUENTES = {
     "OFL-Inter.txt": "https://github.com/google/fonts/raw/main/ofl/inter/OFL.txt",
     "OFL-InstrumentSerif.txt": "https://github.com/google/fonts/raw/main/ofl/instrumentserif/OFL.txt",
     "OFL-CaveatBrush.txt": "https://github.com/google/fonts/raw/main/ofl/caveatbrush/OFL.txt",
+    # formato mitad y mitad: píldoras en mayúsculas (Montserrat) y textos grandes (Anton)
+    "Montserrat.ttf": "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
+    "Anton-Regular.ttf": "https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf",
+    "OFL-Montserrat.txt": "https://github.com/google/fonts/raw/main/ofl/montserrat/OFL.txt",
+    "OFL-Anton.txt": "https://github.com/google/fonts/raw/main/ofl/anton/OFL.txt",
 }
 ZOO = "https://github.com/opencv/opencv_zoo/raw/refs/heads/main/models"
 MODELOS = {

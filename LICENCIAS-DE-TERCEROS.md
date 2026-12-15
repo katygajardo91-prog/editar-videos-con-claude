@@ -37,14 +37,18 @@ Cada uno tiene su licencia, revisada en diciembre de 2026. Las licencias pueden 
 |---|---|---|
 | YuNet `face_detection_yunet_2026may.onnx` (detección de cara) | MIT | github.com/opencv/opencv_zoo |
 | PP-HumanSeg `human_segmentation_pphumanseg_2023mar.onnx` (persona) | Apache 2.0 | github.com/opencv/opencv_zoo |
-| Fuentes Inter, Instrument Serif, Caveat Brush | SIL Open Font License 1.1 (el texto de la licencia se descarga junto a cada fuente) | github.com/google/fonts |
+| Fuentes Inter, Instrument Serif, Caveat Brush, Montserrat y Anton | SIL Open Font License 1.1: se pueden usar, regalar y redistribuir (el texto de la licencia se descarga junto a cada fuente) | github.com/google/fonts |
 | Pictogramas Lucide (los baja `icono.py` cuando hacen falta) | ISC (algunos derivados de Feather: MIT) | lucide.dev/license |
-| Efectos de sonido (`whoosh`, `pop`, `tick`, `impact`) | MIT: los genera `herramientas/generar_sfx.py` con ffmpeg, no son grabaciones de nadie | este repositorio |
+| Efectos de sonido (`whoosh`, `pop`, `tick`, `impact`, `clic`, `glitch`, `nivel`, `notificacion`) | MIT: los genera `herramientas/generar_sfx.py` con ffmpeg, no son grabaciones de nadie (detalle de cada uno en `herramientas/SONIDOS.md`) | este repositorio |
+
+## Interfaces animadas
+Los perfiles, chats y botones animados (`herramientas/remotion/src/reel/Escenas.tsx`) son dibujos genéricos hechos
+con código en este repositorio (MIT): no copian el diseño, los logos ni el nombre de ninguna app real.
 
 ## Logos de marcas
 Si nombras una app o marca, Claude puede poner su logo en una ficha. Los logos son marcas registradas de sus dueños:
 se usan solo para referirse a ellos (no para hacer pensar que la marca te patrocina). Úsalos desde fuentes oficiales
-o Wikimedia Commons y guárdalos en `estilo/logos/`.
+o Wikimedia Commons y guárdalos en `estilo 1/logos/` o `estilo 2/logos/`.
 
 ## Música
 El kit no trae música. Si agregas música, usa solo la tuya o música con licencia que permita usarla en tus videos.

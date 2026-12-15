@@ -5,13 +5,13 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import {spawn, exec} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const HERR = path.resolve(AQUI, '..');
 const PROYECTO = path.resolve(HERR, '..');
-import {PY, abrirNavegador} from '../rutas.mjs';
+import {PY, abrirNavegador, escuchar} from '../rutas.mjs';
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PUERTO = Number(arg('puerto', 4702));
 const TRABAJO = path.join(PROYECTO, 'trabajo');
@@ -45,26 +45,44 @@ function soloColor() {
     .map((d) => { const ms = fs.statSync(path.join(SOLO, d, 'vista.mp4')).mtimeMs; return {nombre: d, dir: path.relative(PROYECTO, path.join(SOLO, d)), ms, cuando: hace(ms)}; })
     .sort((a, b) => b.ms - a.ms);
 }
+// videos subidos que no se terminaron de preparar (se cerró la ventana, se apagó el computador…)
+function aMedias() {
+  if (!fs.existsSync(SOLO)) return [];
+  return fs.readdirSync(SOLO).filter((d) => { const c = path.join(SOLO, d);
+    return fs.statSync(c).isDirectory() && fs.readdirSync(c).some((f) => /^original\./.test(f)) && !(fs.existsSync(path.join(c, 'vista.mp4')) && fs.existsSync(path.join(c, 'cara.json'))); })
+    .map((d) => ({nombre: d, dir: path.relative(PROYECTO, path.join(SOLO, d))}))
+    .filter((x) => !(prep.estado === 'trabajando' && prep.dir === x.dir));
+}
 
 // ------------------------------------------------------------------ servidores hijos (un editor a la vez de cada tipo)
 const hijos = {};
-const vivo = (puerto) => new Promise((ok) => { const r = http.get({host: '127.0.0.1', port: puerto, path: '/api/tarea', timeout: 1500}, (x) => { x.resume(); ok(x.statusCode < 500); }); r.on('error', () => ok(false)); r.on('timeout', () => { r.destroy(); ok(false); }); });
+// Abre un editor y espera su dirección. Cada uno usa un puerto libre (así nunca se muestra uno viejo que quedó abierto),
+// y si se cae al empezar se sabe al momento y con el motivo.
 async function abrir(clave, puerto, script, args) {
-  if (hijos[clave]) { try { hijos[clave].kill(); } catch {} await new Promise((r) => setTimeout(r, 400)); }
-  hijos[clave] = spawn(process.execPath, [script, ...args, '--puerto', String(puerto), '--sin-abrir'], {cwd: PROYECTO, stdio: ['ignore', 'inherit', 'inherit']});
-  for (let i = 0; i < 120; i++) { if (await vivo(puerto)) return `http://localhost:${puerto}`; await new Promise((r) => setTimeout(r, 750)); }
-  throw new Error('El editor no alcanzó a abrir. Mira la ventana de Terminal por si hay un error.');
+  if (hijos[clave]) { try { hijos[clave].kill(); } catch {} }
+  const h = hijos[clave] = spawn(process.execPath, [script, ...args, '--puerto', String(puerto), '--sin-abrir'], {cwd: PROYECTO, stdio: ['ignore', 'pipe', 'pipe']});
+  return new Promise((ok, mal) => {
+    let salida = '';
+    const reloj = setTimeout(() => { h.kill(); mal(new Error('El editor no alcanzó a abrir en un minuto. ' + salida.slice(-800))); }, 60000);
+    const ver = (d, a) => { a.write(d); if (salida.length < 20000) salida += d; const m = salida.match(/http:\/\/localhost:\d+/); if (m) { clearTimeout(reloj); ok(m[0]); } };
+    h.stdout.on('data', (d) => ver(d, process.stdout)); h.stderr.on('data', (d) => ver(d, process.stderr));
+    h.on('error', (e) => { clearTimeout(reloj); mal(e); });
+    h.on('close', () => { clearTimeout(reloj); mal(new Error('El editor no pudo abrir este video. Copia esto y pásaselo a Claude Code:\n' + salida.trim().slice(-1200))); });
+  });
 }
 
-// ------------------------------------------------------------------ preparar un video crudo (base con color + vista liviana + cara)
-// preparar_solo.py convierte el crudo (HDR HLG/BT.2020 del iPhone) a SDR BT.709 con tu look de color -> base.mp4, y de ahí
-// saca vista.mp4 y cara.json. Vista previa y exportación parten de esa base, nunca del crudo (salía lavado).
-let prep = {estado: 'libre', log: '', dir: null};
+// ------------------------------------------------------------------ preparar un video crudo (vista liviana con color + cara)
+// preparar_solo.py convierte el crudo (HDR HLG/BT.2020 del iPhone) a SDR BT.709 con tu look de color, en tamaño chico
+// -> vista.mp4 y cara.json, para abrir pronto. La base en calidad completa (base.mp4) se hace al exportar.
+let prep = {estado: 'libre', log: '', dir: null, pct: 0};
+let procPrep = null;
 function preparar(dirRel) {
-  prep = {estado: 'trabajando', log: 'Convirtiendo tu video con tu look de color. Tarda varios minutos (unos 12 minutos por cada 20 segundos de video); deja esta pestaña abierta.\n', dir: dirRel};
-  const add = (d) => { prep.log += d.toString(); };
+  prep = {estado: 'trabajando', log: 'Convirtiendo tu video con tu look de color.\n', dir: dirRel, pct: 0};
+  const add = (d) => { prep.log = (prep.log + d).slice(-20000); const m = [...prep.log.matchAll(/(\d+) %/g)].pop(); if (m) prep.pct = Number(m[1]); };
   const p = spawn(PY, [path.join(AQUI, 'preparar_solo.py'), path.resolve(PROYECTO, dirRel)], {cwd: PROYECTO});
   p.stdout.on('data', add); p.stderr.on('data', add);
+  procPrep = p;
+  p.on('error', (e) => { add('No pude usar Python: ' + e.message); prep.estado = 'error'; });
   p.on('close', (c) => { prep.estado = c === 0 ? 'listo' : 'error'; });
 }
 
@@ -73,7 +91,7 @@ const srv = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/') return enviar(res, 200, fs.readFileSync(path.join(AQUI, 'inicio.html')), 'text/html; charset=utf-8');
-    if (url.pathname === '/api/lista') return enviar(res, 200, {reels: reelsPreparados(), solo: soloColor()});
+    if (url.pathname === '/api/lista') return enviar(res, 200, {reels: reelsPreparados(), solo: soloColor(), aMedias: aMedias()});
     if (url.pathname === '/api/subir' && req.method === 'POST') {
       const nombre = url.searchParams.get('nombre') || 'video';
       const ext = (path.extname(nombre) || '.mp4').toLowerCase();
@@ -87,8 +105,12 @@ const srv = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/preparar' && req.method === 'POST') {
       if (prep.estado === 'trabajando') return enviar(res, 409, {error: 'Ya estoy preparando un video.'});
-      preparar((await cuerpo(req)).dir); return enviar(res, 200, {ok: true});
+      const {dir} = await cuerpo(req);
+      if (!dir || !fs.existsSync(path.join(PROYECTO, dir))) return enviar(res, 400, {error: 'No encuentro la carpeta de ese video. Vuelve a subirlo.'});
+      try { preparar(dir); } catch (e) { prep.estado = 'error'; prep.log += e.message; throw e; }
+      return enviar(res, 200, {ok: true});
     }
+    if (url.pathname === '/api/ping') return enviar(res, 200, {editor: 'inicio', proyecto: PROYECTO});
     if (url.pathname === '/api/prep') return enviar(res, 200, prep);
     if (url.pathname === '/api/abrir' && req.method === 'POST') {
       const d = await cuerpo(req);
@@ -100,9 +122,15 @@ const srv = http.createServer(async (req, res) => {
     enviar(res, 404, {error: 'no existe'});
   } catch (e) { enviar(res, 500, {error: String(e.message || e)}); }
 });
-process.on('SIGINT', () => { for (const k in hijos) try { hijos[k].kill(); } catch {} process.exit(0); });
-srv.listen(PUERTO, '127.0.0.1', () => {
-  const u = `http://localhost:${PUERTO}`;
+// al cerrar la ventana (o Ctrl+C) se cierran también los editores que se abrieron desde aquí
+const cerrar = () => { for (const p of [...Object.values(hijos), procPrep]) try { p?.kill(); } catch {} process.exit(0); };
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, cerrar);
+
+// ¿Ya está abierto el editor de ESTA carpeta? (doble clic dos veces): se muestra ese, sin abrir otro.
+const yaAbierto = await fetch(`http://127.0.0.1:${PUERTO}/api/ping`, {signal: AbortSignal.timeout(1500)}).then((r) => r.json()).catch(() => null);
+if (yaAbierto?.editor === 'inicio' && yaAbierto.proyecto === PROYECTO) {
+  console.log(`El editor ya estaba abierto en http://localhost:${PUERTO}`); abrirNavegador(`http://localhost:${PUERTO}`);
+} else escuchar(srv, PUERTO, (u) => {
   console.log(`Editor abierto en ${u}\nDeja esta ventana abierta mientras editas. Ctrl+C para cerrar.`);
   abrirNavegador(u);
 });

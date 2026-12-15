@@ -9,12 +9,12 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import {spawn, exec} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const PROYECTO = path.resolve(AQUI, '..', '..');
-import {PY, abrirNavegador} from '../rutas.mjs';
+import {PY, abrirNavegador, escuchar} from '../rutas.mjs';
 
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const abs = (p) => (p ? path.resolve(PROYECTO, p) : null);
@@ -36,6 +36,7 @@ if (etapa === 'final') {
   cfg = {video: abs(arg('video')), cara: abs(arg('cara')), ajustes: abs(arg('ajustes'))};
   if (!cfg.ajustes) cfg.ajustes = cfg.video.replace(/\.[^.]+$/, '') + '_ajustes.json';
 }
+if (!cfg.video || !fs.existsSync(cfg.video)) { console.error(`No encuentro el video: ${cfg.video}`); process.exit(1); }
 const titulo = arg('titulo', etapa === 'solo' ? path.basename(cfg._dir) : path.basename(cfg.video || 'video'));
 let tarea = {estado: 'libre', log: '', version: null};
 
@@ -49,16 +50,18 @@ const cuerpo = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => 
 function servirVideo(req, res, archivo) {
   if (!archivo || !fs.existsSync(archivo)) return enviar(res, 404, {error: 'video no encontrado'});
   const tam = fs.statSync(archivo).size;
+  const mandar = (op) => { const s = fs.createReadStream(archivo, op); s.on('error', () => res.destroy()); res.on('close', () => s.destroy()); s.pipe(res); };
   const rango = req.headers.range;
   if (!rango) {
     res.writeHead(200, {'Content-Type': 'video/mp4', 'Content-Length': tam, 'Accept-Ranges': 'bytes'});
-    return fs.createReadStream(archivo).pipe(res);
+    return mandar({});
   }
   const [a, b] = rango.replace('bytes=', '').split('-');
-  const ini = Number(a), fin = b ? Number(b) : Math.min(ini + 4 * 1024 * 1024, tam - 1);
+  const ini = a === '' ? Math.max(0, tam - Number(b)) : Number(a), fin = a !== '' && b ? Math.min(Number(b), tam - 1) : a === '' ? tam - 1 : Math.min(ini + 4 * 1024 * 1024, tam - 1);
+  if (!(ini <= fin)) { res.writeHead(416, {'Content-Range': `bytes */${tam}`}); return res.end(); }
   res.writeHead(206, {'Content-Type': 'video/mp4', 'Content-Length': fin - ini + 1, 'Accept-Ranges': 'bytes',
     'Content-Range': `bytes ${ini}-${fin}/${tam}`});
-  fs.createReadStream(archivo, {start: ini, end: fin}).pipe(res);
+  mandar({start: ini, end: fin});
 }
 
 function exportarFinal(datos) {
@@ -67,6 +70,7 @@ function exportarFinal(datos) {
   const p = spawn(PY, args, {cwd: PROYECTO});
   const add = (d) => { tarea.log += d.toString(); const m = tarea.log.match(/LISTO: (.+)/); if (m) tarea.version = m[1].trim(); };
   p.stdout.on('data', add); p.stderr.on('data', add);
+  p.on('error', (e) => { tarea.estado = 'error'; add(`\nNo pude empezar: ${e.message}`); });
   p.on('close', (code) => { tarea.estado = code === 0 ? 'listo' : 'error'; });
 }
 
@@ -88,7 +92,7 @@ const srv = http.createServer(async (req, res) => {
         const pj = leerJSON(cfg.palabras, {}); palabras = (pj.palabras || pj).map((w) => ({p: w.p, i: w.i, f: w.f}));
       }
       return enviar(res, 200, {etapa, titulo, cara: cfg.cara ? leerJSON(cfg.cara) : null, ajustes: guardado.ajustes || {},
-        textos: guardado.textos || {}, cortes: guardado.cortes || null, palabras, tarea});
+        textos: guardado.textos || {}, cortes: guardado.cortes || null, palabras, tarea, base: cfg._dir ? fs.existsSync(path.join(cfg._dir, 'base.mp4')) : null});
     }
     if (url.pathname === '/api/guardar' && req.method === 'POST') {
       const d = await cuerpo(req);
@@ -112,8 +116,7 @@ const srv = http.createServer(async (req, res) => {
   } catch (e) { enviar(res, 500, {error: String(e)}); }
 });
 
-srv.listen(PUERTO, '127.0.0.1', () => {
-  const u = `http://localhost:${PUERTO}`;
+escuchar(srv, PUERTO, (u) => {
   console.log(`Editor (${etapa}) abierto en ${u}  ·  video: ${path.relative(PROYECTO, cfg.video)}`);
   abrirNavegador(u);
 });

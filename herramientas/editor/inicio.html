@@ -30,7 +30,7 @@
   </div>
   <div id="progreso" class="oculto" style="margin-top:12px"><p id="progTxt" style="margin:0 0 6px"></p><progress id="barra" max="100" value="0"></progress><pre id="log" class="oculto"></pre></div>
   <div id="solos" style="margin-top:14px"></div>
-  <p id="err" style="color:#ff8a8a"></p>
+  <p id="err" style="color:#ff8a8a;white-space:pre-wrap"></p>
 </main>
 <script>
 const $ = (i) => document.getElementById(i);
@@ -49,6 +49,21 @@ async function lista() {
   l.reels.forEach((r) => $('reels').appendChild(fila(r.nombre, `Preparado ${r.cuando}${r.conCambios ? ' · con cambios guardados' : ''}`, 'Editar', () => post('/api/abrir', {tipo: 'reel', estado: r.estado}))));
   if (l.solo.length) { const h = document.createElement('h2'); h.textContent = 'Videos de solo color anteriores'; $('solos').appendChild(h);
     l.solo.forEach((s) => $('solos').appendChild(fila(s.nombre, `Subido ${s.cuando}`, 'Seguir editando', () => post('/api/abrir', {tipo: 'solo', dir: s.dir})))); }
+  if (l.aMedias.length) { const h = document.createElement('h2'); h.textContent = 'Quedaron a medias'; $('solos').appendChild(h);
+    l.aMedias.forEach((s) => { const f = fila(s.nombre, 'No se terminó de preparar', 'Terminar de preparar', async () => ({})); f.querySelector('button').onclick = () => { f.remove(); preparar(s.dir); }; $('solos').appendChild(f); }); }
+}
+// Prepara un video ya subido y muestra el avance de verdad (también si recargas la página a mitad de camino).
+async function preparar(dir, yaEmpezo) {
+  $('err').textContent = ''; $('progreso').classList.remove('oculto'); $('log').classList.remove('oculto');
+  if (!yaEmpezo) try { await post('/api/preparar', {dir}); } catch (e) { $('err').textContent = e.message; return; }
+  let fallas = 0;
+  const t = setInterval(async () => {
+    let p; try { p = await fetch('/api/prep').then((r) => r.json()); fallas = 0; } catch { if (++fallas > 5) { clearInterval(t); $('err').textContent = 'El editor se cerró en tu computador. Vuelve a abrirlo con «Abrir editor»: tu video quedó guardado en «Quedaron a medias».'; } return; }
+    $('log').textContent = p.log.split('\n').slice(-6).join('\n'); $('barra').value = p.pct || 0;
+    $('progTxt').textContent = p.pct ? `Preparando el video: ${p.pct} %` : 'Analizando la luz y el color del video…';
+    if (p.estado === 'listo') { clearInterval(t); $('barra').value = 100; $('progTxt').textContent = 'Listo, abriendo el editor…'; try { location.href = (await post('/api/abrir', {tipo: 'solo', dir})).url; } catch (e) { $('err').textContent = e.message; } }
+    if (p.estado === 'error') { clearInterval(t); $('err').textContent = 'No pude preparar el video. Copia lo de arriba y pásaselo a Claude Code.'; }
+  }, 1000);
 }
 function subir(file) {
   $('err').textContent = ''; $('progreso').classList.remove('oculto'); $('log').classList.add('oculto'); $('progTxt').textContent = `Subiendo ${file.name}…`; $('barra').value = 0;
@@ -57,13 +72,7 @@ function subir(file) {
   x.onerror = () => { $('err').textContent = 'Se cortó la subida.'; };
   x.onload = async () => {
     const j = JSON.parse(x.responseText); if (x.status !== 200) { $('err').textContent = j.error; $('progreso').classList.add('oculto'); return; }
-    try { await post('/api/preparar', {dir: j.dir}); } catch (e) { $('err').textContent = e.message; return; }
-    $('progTxt').textContent = 'Preparando el video (esto tarda un poco)…'; $('barra').removeAttribute('value'); $('log').classList.remove('oculto');
-    const t = setInterval(async () => {
-      const p = await fetch('/api/prep').then((r) => r.json()); $('log').textContent = p.log.split('\n').slice(-6).join('\n');
-      if (p.estado === 'listo') { clearInterval(t); $('progTxt').textContent = 'Listo, abriendo el editor…'; try { location.href = (await post('/api/abrir', {tipo: 'solo', dir: j.dir})).url; } catch (e) { $('err').textContent = e.message; } }
-      if (p.estado === 'error') { clearInterval(t); $('err').textContent = 'No pude preparar el video. Copia lo de arriba y pásaselo a Claude Code.'; }
-    }, 1200);
+    preparar(j.dir);
   };
   x.send(file);
 }
@@ -71,5 +80,8 @@ $('archivo').onchange = (e) => e.target.files[0] && subir(e.target.files[0]);
 const z = $('zona');
 z.ondragover = (e) => { e.preventDefault(); z.classList.add('sobre'); }; z.ondragleave = () => z.classList.remove('sobre');
 z.ondrop = (e) => { e.preventDefault(); z.classList.remove('sobre'); if (e.dataTransfer.files[0]) subir(e.dataTransfer.files[0]); };
-lista();
+const conAviso = () => lista().catch(() => { $('err').textContent = 'No pude leer tus videos. Cierra la ventana de Terminal del editor y vuelve a abrirlo.'; });
+conAviso();
+fetch('/api/prep').then((r) => r.json()).then((p) => { if (p.estado === 'trabajando') preparar(p.dir, true); }).catch(() => {});
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // volver atrás: que no quede «Abriendo…»
 </script></body></html>

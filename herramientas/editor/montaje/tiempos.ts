@@ -8,10 +8,24 @@ export const FPS = 30;
 export type Seg = {a: number; b: number; zoom: number; id: string};
 export type Tramo = Seg & {ini: number; dur: number};
 
-const CAMPOS_INI = new Set(['t', 'i', 'desde']);
+const CAMPOS_INI = new Set(['t', 'i', 'desde', 'tBoton']);
 const CAMPOS_FIN = new Set(['f', 'hasta']);
-const LISTAS_INI = new Set(['punches', 'blurSalida', 'destellos']);
-const NO_TOCAR = new Set(['tramos', 'duracion', 'dur', 'vol', 'tam', 'zoom', 'palabras', 'enfasis', 'video', 'audio', 'tramo']);
+const LISTAS_INI = new Set(['punches', 'blurSalida', 'destellos', 'glitches']);
+// `estilo` es el look (tamaños, alturas, «palabras por subtítulo»…): no tiene tiempos, nunca se convierte.
+const NO_TOCAR = new Set(['tramos', 'duracion', 'dur', 'vol', 'tam', 'zoom', 'palabras', 'enfasis', 'video', 'audio', 'tramo', 'estilo']);
+// Una lista de palabras del video ([{p, i, f}]); `palabras` también puede ser otra cosa (un número en el estilo).
+const esListaPalabras = (v: any) => Array.isArray(v) && v.every((w) => w && typeof w === 'object' && typeof w.i === 'number');
+
+// Campos que Reel.tsx y el editor usan siempre. Un plan puede venir sin ellos (render.py también los completa).
+const LISTAS = ['tramos', 'palabras', 'enfasis', 'punches', 'blurSalida', 'ocultarSubs', 'iconos', 'datos', 'listas',
+  'comparaciones', 'tarjetasGrandes', 'tarjetasSeccion', 'destellos', 'cta', 'sfx'];
+export function completar(plan: any, duracion?: number): any {
+  const p = {...plan};
+  for (const k of LISTAS) if (!Array.isArray(p[k])) p[k] = [];
+  if (typeof p.duracion !== 'number' && duracion) p.duracion = duracion;
+  if (p.gancho && !Array.isArray(p.gancho.pantallas)) delete p.gancho;
+  return p;
+}
 
 export const nuevoId = () => Math.random().toString(36).slice(2, 9);
 
@@ -59,7 +73,7 @@ export function planAFuente(plan: any, tramosViejos: Tramo[]): any {
         if (NO_TOCAR.has(k) && k !== 'palabras') continue;
         if (typeof o[k] === 'number' && CAMPOS_INI.has(k)) o[k] = conv(o[k], false);
         else if (typeof o[k] === 'number' && CAMPOS_FIN.has(k)) o[k] = conv(o[k], true);
-        else if (k === 'palabras') o[k] = o[k].map((w: any) => ({...w, i: conv(w.i, false), f: conv(w.f, true)}));
+        else if (k === 'palabras') { if (esListaPalabras(o[k])) o[k] = o[k].map((w: any) => ({...w, i: conv(w.i, false), f: conv(w.f, true)})); }
         else o[k] = caminar(o[k], k);
       }
     }
@@ -91,7 +105,7 @@ export function planALinea(pf: any, segs: Seg[], video: string, audio: string): 
     if (Array.isArray(o)) {
       if (clave && LISTAS_INI.has(clave)) return o.filter((v) => typeof v !== 'number' || src2tl(tr, v).dentro).map((v) => (typeof v === 'number' ? conv(v, false) : v));
       if (clave === 'ocultarSubs') return o.map(([a, b]: number[]) => [conv(a, false), conv(b, true)]).filter(([a, b]: number[]) => b > a);
-      if (clave === 'palabras') return o.map(mapaPalabra).filter(Boolean);
+      if (clave === 'palabras' && esListaPalabras(o)) return o.map(mapaPalabra).filter(Boolean);
       return o.map((v) => caminar(v));
     }
     if (o && typeof o === 'object') {
@@ -111,7 +125,7 @@ export function planALinea(pf: any, segs: Seg[], video: string, audio: string): 
   p.iconos = (pf.iconos || []).filter((ic: any) => vivo(ic.t)).map((ic: any) => ({...ic, t: conv(ic.t, false)}));
   p.sfx = (pf.sfx || []).filter((s: any) => vivo(s.t)).map((s: any) => ({...s, t: conv(s.t, false)}));
   // elementos con desde/hasta que quedaron sin duración: se quitan
-  for (const k of ['listas', 'comparaciones', 'tarjetasGrandes', 'tarjetasSeccion']) if (Array.isArray(p[k])) p[k] = p[k].filter((e: any) => e.hasta - e.desde > 0.05);
+  for (const k of ['listas', 'comparaciones', 'tarjetasGrandes', 'tarjetasSeccion', 'escenas']) if (Array.isArray(p[k])) p[k] = p[k].filter((e: any) => e.hasta - e.desde > 0.05);
   if (p.gancho?.pantallas) {
     p.gancho.pantallas = p.gancho.pantallas
       .map((pa: any) => ({...pa, lineas: pa.lineas.filter((l: any) => l.palabras.length)}))

@@ -1,4 +1,4 @@
-"""Color, luz y retoque (motor en herramientas/color/motor.py; perfil: estilo/perfil-color.json si existe, si no herramientas/perfiles/natural.json).
+"""Color, luz y retoque (motor en herramientas/color/motor.py; perfil: perfil-color.json de la carpeta de estilo elegida con --estilo, si existe; si no herramientas/perfiles/natural.json).
 
 Uso (con el Python de herramientas/.venv, desde la carpeta del proyecto):
   # 1) analizar la toma y decidir qué necesita (se guarda un plan legible; nada se aplica todavía)
@@ -20,10 +20,10 @@ import motor as M
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from comun import PERFIL_COLOR as PERFIL
+from comun import perfil_color
 
 def cargar_perfil(a):
-    p = json.load(open(a.perfil))
+    p = json.load(open(a.perfil or perfil_color(getattr(a, 'estilo', None))))
     if getattr(a, 'retoque', None) is not None: p['modulos']['E_retoque']['intensidad'] = a.retoque
     if getattr(a, 'luz', None) is not None: p['modulos']['D_luz_cara']['intensidad'] = a.luz
     return p
@@ -79,7 +79,8 @@ if __name__ == '__main__':
     f = sub.add_parser('foto'); f.add_argument('entrada'); f.add_argument('salida')
     f.add_argument('--tiempos', type=float, nargs='+', required=True); f.add_argument('--etapas', nargs='+', default=['A', 'ABCD', 'ABCDE'])
     for s in (p, v, f):
-        s.add_argument('--perfil', default=PERFIL); s.add_argument('--retoque', type=float); s.add_argument('--luz', type=float)
+        s.add_argument('--perfil'); s.add_argument('--estilo', help='carpeta de estilo: «estilo 1» (por defecto) o «estilo 2»')
+        s.add_argument('--retoque', type=float); s.add_argument('--luz', type=float)
     for s in (v, f): s.add_argument('--plan')
     a = ap.parse_args()
     dict(plan=cmd_plan, video=cmd_video, foto=cmd_foto)[a.cmd](a)

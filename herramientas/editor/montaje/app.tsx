@@ -4,7 +4,7 @@ import React, {useEffect, useMemo, useRef, useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Player, PlayerRef} from '@remotion/player';
 import {Reel} from '../../remotion/src/reel/Reel';
-import {armar, total, tl2src, planAFuente, planALinea, alternarZoom, nuevoId, Seg, FPS} from './tiempos';
+import {armar, total, tl2src, planAFuente, planALinea, completar, alternarZoom, nuevoId, Seg, FPS} from './tiempos';
 
 declare const crearColorGL: any;
 type Sel = {tipo: 'trozo' | 'icono' | 'sfx'; i: number} | null;
@@ -17,7 +17,7 @@ const COLOR: [string, [string, string, number?, number?][]][] = [
   ['Detalle y viñeta', [['nitidez','Nitidez',0,100],['vineta','Viñeta (− bordes oscuros · + claros)'],['vineta_tamano','Tamaño viñeta',0,100],['vineta_suavidad','Suavidad viñeta',0,100]]],
   ['Retoque de cara', [['piel','Suavizar piel',0,100],['imperfecciones','Imperfecciones',0,100],['ojeras','Ojeras',0,100],['arrugas','Arrugas',0,100]]],
 ];
-const SONIDOS = ['pop', 'whoosh', 'tick', 'impact'];
+const SONIDOS = ['pop', 'whoosh', 'tick', 'impact', 'clic', 'glitch', 'nivel', 'notificacion'];
 // Íconos: fichas con logos o pictogramas de public/iconos/.
 const clave = (x: any) => x.imagen ?? x.emoji;
 const Ficha: React.FC<{ic: any; alto?: number}> = ({ic, alto = 22}) => ic.imagen
@@ -26,6 +26,16 @@ const Ficha: React.FC<{ic: any; alto?: number}> = ({ic, alto = 22}) => ic.imagen
 const GRAF_NO = new Set(['palabras','gancho','iconos','sfx','tramos','enfasis','punches','blurSalida','ocultarSubs','destellos','video','audio','duracion']);
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
 const clon = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
+// Pide algo al servidor del editor; si falla, lanza el motivo (antes se perdía y la página quedaba «cargando»).
+async function pedir(url: string, datos?: any): Promise<any> {
+  let r: Response;
+  try { r = await fetch(url, datos ? {method: 'POST', body: JSON.stringify(datos)} : undefined); }
+  catch { throw new Error('El editor se cerró en tu computador. Vuelve a abrirlo con «Abrir editor» y recarga esta página.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Error ${r.status} en ${url}`);
+  return j;
+}
+const fallar = (e: any) => (window as any).editorFallo?.(String(e?.stack || e?.message || e));
 
 function App() {
   const [est, setEst] = useState<any>(null);
@@ -36,6 +46,9 @@ function App() {
   const [vistaSegs, setVistaSegs] = useState<Seg[] | null>(null);
   const [vistaUrl, setVistaUrl] = useState<string>('');
   const [cargando, setCargando] = useState(false);
+  const [avance, setAvance] = useState<{paso: string; pct: number} | null>(null);
+  const [falloVista, setFalloVista] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
   const [t, setT] = useState(0);
   const [jugando, setJugando] = useState(false);
   const [pest, setPest] = useState('montaje');
@@ -48,6 +61,7 @@ function App() {
   const vidColor = useRef<HTMLVideoElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const gl = useRef<any>(null);
+  const [sinColor, setSinColor] = useState(false);
   const pistas = useRef<HTMLDivElement>(null);
   const lienzoT = useRef<HTMLDivElement>(null);
   const [anchoPistas, setAnchoPistas] = useState(1000);
@@ -55,14 +69,17 @@ function App() {
 
   // ---------------------------------------------------------------- carga
   useEffect(() => { (async () => {
-    const e = await fetch('/api/estado').then((r) => r.json());
+    const e = await pedir('/api/estado');
+    if (!Array.isArray(e.segs) || !e.segs.length) throw new Error('Este reel no tiene cortes guardados. Pídele a Claude Code: «prepara de nuevo el editor de este reel».');
     const segs0: Seg[] = e.segs.map((s: any) => ({...s, id: nuevoId()}));
+    e.plan = completar(e.plan || {}, total(armar(segs0)));
     const pf0 = planAFuente(e.plan, armar(segs0));
     setEst(e);
     setSegs(e.edicion?.segs ?? segs0);
-    setPf(e.edicion?.pf ?? JSON.parse(JSON.stringify(pf0)));
+    setPf(completar(e.edicion?.pf ?? JSON.parse(JSON.stringify(pf0))));
     setAj({...CERO, ...(e.edicion?.ajustes || {})});
-  })(); }, []);
+  })().catch(fallar); }, []);
+  useEffect(() => { if (est && pf) (window as any).editorListo = true; }, [est, pf]);
   useEffect(() => {
     const ro = new ResizeObserver(() => pistas.current && setAnchoPistas(pistas.current.clientWidth));
     if (pistas.current) ro.observe(pistas.current); return () => ro.disconnect();
@@ -71,13 +88,17 @@ function App() {
   // ---------------------------------------------------------------- vista previa (video cortado) — se regenera al cambiar cortes
   useEffect(() => {
     if (!segs.length) return;
-    let vivo = true; setCargando(true);
+    let vivo = true; setCargando(true); setFalloVista(null);
+    const mirar = setInterval(() => { pedir('/api/avance').then((a) => vivo && setAvance(a)).catch(() => {}); }, 400);
     const h = setTimeout(async () => {
-      const r = await fetch('/api/vista', {method: 'POST', body: JSON.stringify({segs})}).then((r) => r.json());
-      if (!vivo) return; setVistaUrl(r.video); setVistaSegs(segs); setCargando(false);
-    }, 500);
-    return () => { vivo = false; clearTimeout(h); };
-  }, [JSON.stringify(segs.map((s) => [s.a, s.b]))]);
+      try {
+        const r = await pedir('/api/vista', {segs});
+        if (!vivo) return; setVistaUrl(r.video); setVistaSegs(segs);
+      } catch (e: any) { if (vivo) setFalloVista(String(e?.message || e)); }
+      finally { if (vivo) { setCargando(false); setAvance(null); } clearInterval(mirar); }
+    }, vistaUrl ? 350 : 0);
+    return () => { vivo = false; clearTimeout(h); clearInterval(mirar); };
+  }, [JSON.stringify(segs.map((s) => [s.a, s.b])), intento]);
 
   const valores = useMemo(() => (est ? [...new Set<number>(est.segs.map((s: any) => s.zoom))] : [1, 1.18]), [est]);
   const tramos = useMemo(() => armar(segs), [segs]);
@@ -108,6 +129,9 @@ function App() {
     const x = Math.max(0, Math.min(s, T - 1 / FPS)); setT(x);
     if (modoColor) { if (vidColor.current) vidColor.current.currentTime = x + 0.001; } else player.current?.seekTo(Math.round(x * FPS));
   };
+  useEffect(() => { // si se borró el final, el cursor no puede quedar fuera del video
+    if (tramos.length && t > T - 1 / FPS) ir(T);
+  }, [T, durVista]);
   const alternar = () => {
     if (modoColor) { const v = vidColor.current!; if (v.paused) v.play(); else v.pause(); }
     else player.current?.toggle();
@@ -120,7 +144,8 @@ function App() {
   // ---------------------------------------------------------------- color (WebGL sobre el video sin textos)
   const dibujar = useCallback(() => {
     const v = vidColor.current; if (!v || !lienzo.current) return;
-    if (!gl.current) gl.current = crearColorGL(lienzo.current);
+    if (gl.current === false) return;                       // este navegador no puede mostrar el color en vivo: el resto del editor sigue
+    if (!gl.current) { try { gl.current = crearColorGL(lienzo.current); } catch (e) { console.error(e); gl.current = false; setSinColor(true); return; } }
     if (!gl.current.subir(v)) return;
     const tr = armar(vistaSegs || segs);
     gl.current.dibujar(aj, est?.cara, tl2src(tr, v.currentTime), antes);   // la cara se sigue en tiempo de la fuente
@@ -179,7 +204,7 @@ function App() {
   const srcAhora = () => tl2src(tramos, t);
   const editarPf = (f: (p: any) => void) => { const p = clon(pf); f(p); cambiar(null, p); };
   const [fichas, setFichas] = useState<string[]>([]);
-  useEffect(() => { fetch('/api/iconos').then((r) => r.json()).then(setFichas).catch(() => {}); }, []);
+  useEffect(() => { pedir('/api/iconos').then(setFichas).catch(() => {}); }, []);
   const agregarIcono = () => editarPf((p) => { p.iconos.push({t: srcAhora(), dur: 2, imagen: fichas.find((f) => f.includes('lightbulb')) ?? fichas[0], lado: p.iconos.length % 2 ? 'der' : 'izq'}); });
   const agregarSonido = () => editarPf((p) => { p.sfx.push({t: srcAhora(), nombre: 'pop', vol: 0.1}); });
   const cambiarPalabra = (i: number, txt: string) => editarPf((p) => {
@@ -189,14 +214,16 @@ function App() {
   });
 
   // ---------------------------------------------------------------- guardar / exportar
-  const guardar = async () => { await fetch('/api/guardar', {method: 'POST', body: JSON.stringify({segs, pf, ajustes: aj})}); setSucio(false); };
+  const noSePudo = (titulo: string, e: any) => setAviso({titulo, texto: 'Copia este mensaje y pásaselo a Claude Code:', log: String(e?.message || e)});
+  const guardar = async () => { try { await pedir('/api/guardar', {segs, pf, ajustes: aj}); setSucio(false); } catch (e) { noSePudo('No se pudo guardar', e); } };
   const exportar = async () => {
     player.current?.pause(); vidColor.current?.pause();
     const plan = planALinea(pf, segs, 'base.mp4', 'voz.wav');
-    await fetch('/api/exportar', {method: 'POST', body: JSON.stringify({segs, pf, ajustes: aj, plan})}); setSucio(false);
+    try { await pedir('/api/exportar', {segs, pf, ajustes: aj, plan}); } catch (e) { return noSePudo('No se pudo exportar', e); }
+    setSucio(false);
     setAviso({titulo: 'Exportando…', texto: 'Lo hace tu computador, sin usar Claude. Puede tardar unos minutos.', log: ''});
     const h = setInterval(async () => {
-      const s = await fetch('/api/tarea').then((r) => r.json());
+      let s: any; try { s = await pedir('/api/tarea'); } catch (e) { clearInterval(h); return noSePudo('Se cortó la exportación', e); }
       if (s.estado === 'listo') { clearInterval(h); setAviso({titulo: 'Nueva versión lista', texto: `Quedó en ${s.version}.`, log: s.log.split('\n').slice(-5).join('\n'), ver: true}); }
       else if (s.estado === 'error') { clearInterval(h); setAviso({titulo: 'No se pudo exportar', texto: 'Copia este mensaje y pásaselo a Claude Code:', log: s.log.slice(-2000)}); }
       else setAviso((a: any) => a && {...a, log: s.log.split('\n').slice(-10).join('\n')});
@@ -227,6 +254,8 @@ function App() {
   const marcas = []; const paso = escala > 120 ? 0.5 : escala > 50 ? 1 : escala > 25 ? 2 : 5;
   for (let s = 0; s <= T; s += paso) marcas.push(s);
   const clicLinea = (e: React.MouseEvent) => { const r = lienzoT.current!.getBoundingClientRect(); ir((e.clientX - r.left - 20) / escala); };
+  // Remotion no deja cambiar este número con el reproductor abierto: va de 16 en 16 y, si sube, se abre uno nuevo (key).
+  const pistasAudio = Math.ceil(((planVista?.sfx?.length || 0) + 6) / 16) * 16;
   const graficos = Object.keys(pf).filter((k) => !GRAF_NO.has(k) && Array.isArray(pf[k]) && pf[k].length && typeof pf[k][0] === 'object');
   const iconosTl = planActual.iconos as any[];
 
@@ -244,14 +273,17 @@ function App() {
       <div className="vista">
         <div className="marco">
           {!modoColor && planVista && (
-            <Player ref={player} component={Reel as any} inputProps={{plan: planVista}} durationInFrames={durVista} fps={FPS}
-              compositionWidth={1080} compositionHeight={1920} style={{width: '100%', height: '100%'}} controls={false} clickToPlay={false} numberOfSharedAudioTags={Math.max(8, (planVista.sfx?.length || 0) + 6)}
+            <Player key={pistasAudio} ref={player} initialFrame={Math.min(durVista - 1, Math.round(t * FPS))} component={Reel as any} inputProps={{plan: planVista}} durationInFrames={durVista} fps={FPS}
+              compositionWidth={1080} compositionHeight={1920} style={{width: '100%', height: '100%'}} controls={false} clickToPlay={false} numberOfSharedAudioTags={pistasAudio}
+              errorFallback={({error}) => <div style={{padding: 40, fontSize: 34, color: '#fff'}}>No se pudo dibujar la vista previa: {error.message}</div>}
               {...({acknowledgeRemotionLicense: true} as any)} />
           )}
           <canvas ref={lienzo} style={{display: modoColor ? 'block' : 'none'}} />
           <video ref={vidColor} src={vistaUrl ? '/' + vistaUrl : undefined} style={{display: 'none'}} playsInline preload="auto" />
-          {modoColor && <div className="pildora">{antes ? 'ANTES (sin tus ajustes)' : 'Color: se muestra el video sin textos'}</div>}
-          {cargando && <div className="velo">Actualizando vista previa…</div>}
+          {modoColor && <div className="pildora">{sinColor ? 'Tu navegador no puede mostrar el color en vivo (prueba con Chrome)' : antes ? 'ANTES (sin tus ajustes)' : 'Color: se muestra el video sin textos'}</div>}
+          {cargando && <div className="velo"><div className="caja">{avance?.pct !== undefined && avance.pct < 100 && avance.paso ? avance.paso : 'Actualizando la vista previa'}…
+            <progress max={100} value={avance && avance.paso && avance.pct < 99 ? avance.pct : undefined} />{avance && avance.paso && avance.pct < 99 ? `${avance.pct} %` : ''}</div></div>}
+          {!cargando && falloVista && <div className="velo"><div className="caja">No se pudo crear la vista previa<pre>{falloVista}</pre><button onClick={() => setIntento((n) => n + 1)}>Intentar de nuevo</button></div></div>}
         </div>
       </div>
 
@@ -291,7 +323,8 @@ function App() {
 
           {pest === 'iconos' && (<>
             <p className="nota">Los íconos que aparecen al costado. Clic en el tiempo para ir a ese momento.</p>
-            <div className="botones"><button onClick={agregarIcono}>＋ Agregar ícono en el cursor</button></div>
+            <div className="botones"><button onClick={agregarIcono} disabled={!fichas.length}>＋ Agregar ícono en el cursor</button></div>
+            {!fichas.length && <p className="nota">Todavía no tienes íconos. Pídele a Claude, por ejemplo: «agrega los íconos idea, reloj y teléfono a mi estilo 1», o copia tus propios PNG o SVG en la carpeta «estilo 1/iconos». Después recarga esta página.</p>}
             {pf.iconos.map((ic: any, i: number) => {
               const tl = (planActual.iconos as any[]).find((x) => clave(x) === clave(ic) && Math.abs(tl2src(tramos, x.t) - ic.t) < 0.02);
               const esSel = sel?.tipo === 'icono' && sel.i === i;
@@ -307,7 +340,7 @@ function App() {
               <h4>Cambiar el ícono seleccionado</h4>
               <div className="paleta">{fichas.map((f) => <button key={f} title={f.replace('iconos/', '').replace(/\.\w+$/, '')}
                 onClick={() => editarPf((p) => { p.iconos[sel.i].imagen = f; delete p.iconos[sel.i].emoji; delete p.iconos[sel.i].cubrir; })}><Ficha ic={{imagen: f}} alto={30} /></button>)}</div>
-              <p className="nota">Logos y dibujos de tu biblioteca (estilo/logos y estilo/iconos).</p>
+              <p className="nota">Logos y dibujos de tu biblioteca (logos/ e iconos/ de tus carpetas «estilo 1» y «estilo 2»).</p>
               <div className="fila"><label>Duración en pantalla</label><span className="num">{pf.iconos[sel.i].dur.toFixed(1)} s</span>
                 <input type="range" min={0.5} max={3} step={0.1} value={pf.iconos[sel.i].dur} onChange={(e) => editarPf((p) => { p.iconos[sel.i].dur = +e.target.value; })} /></div>
             </>)}
@@ -343,7 +376,7 @@ function App() {
               <div key={k}>
                 <h4>{({listas: 'Listas', comparaciones: 'Comparaciones', tarjetasGrandes: 'Tarjetas', tarjetasSeccion: 'Tarjetas de sección'} as any)[k] || k}</h4>
                 {pf[k].map((el: any, j: number) => <CamposTexto key={j} el={el} onCambio={(ruta, v) => editarPf((p) => { let o = p[k][j]; for (const r of ruta.slice(0, -1)) o = o[r]; o[ruta[ruta.length - 1]] = v; })}
-                  onIr={() => { const x = (planActual[k] as any[])[j]; if (x?.desde !== undefined) ir(x.desde + 0.3); }} />)}
+                  onIr={() => { const x = (planActual[k] as any[])[j]; const s = x?.desde ?? x?.t; if (s !== undefined) ir(s + 0.3); }} />)}
               </div>
             ))}
           </>)}
@@ -409,7 +442,7 @@ function App() {
             </div>
             <div className="pista" onMouseDown={clicLinea}>
               {graficos.flatMap((k) => (planActual[k] as any[]).map((g, j) => (
-                <div key={k + j} className="bloque" style={{left: X(g.desde), width: Math.max(4, (g.hasta - g.desde) * escala - 1)}}>{k === 'listas' ? g.titulo : k === 'comparaciones' ? 'comparación' : g.grande?.texto || g.grande || k}</div>
+                <div key={k + j} className="bloque" style={{left: X(g.desde ?? g.t ?? 0), width: Math.max(4, ((g.hasta ?? (g.t ?? 0) + (g.dur ?? 1)) - (g.desde ?? g.t ?? 0)) * escala - 1)}}>{k === 'comparaciones' ? 'comparación' : [g.titulo, g.titulo?.texto, g.grande?.texto, g.grande, k].find((x) => typeof x === 'string')}</div>
               )))}
               {(planActual.gancho?.pantallas || []).map((g: any, j: number) => <div key={'g' + j} className="bloque" style={{left: X(g.desde), width: Math.max(4, (g.hasta - g.desde) * escala - 1), background: '#4d3a20', borderColor: '#8a6a32'}}>gancho</div>)}
             </div>
@@ -432,11 +465,14 @@ function App() {
   );
 }
 
+// Ajustes internos de los gráficos (no son textos del video): no se muestran para editar.
+const NO_TEXTO = new Set(['lado', 'nombre', 'tipo', 'zona', 'entrada', 'forma', 'imagen', 'icono', 'logo', 'foto', 'fondo', 'color', 'de', 'objetivo', 'op', 'antes', 'ext', 'emoji', 'archivo', 'video']);
+
 function CamposTexto({el, onCambio, onIr}: {el: any; onCambio: (ruta: (string | number)[], v: string) => void; onIr: () => void}) {
   const campos: [(string | number)[], string][] = [];
   const caminar = (o: any, ruta: (string | number)[]) => {
     for (const k of Object.keys(o)) {
-      if (['lado', 'nombre'].includes(k)) continue;
+      if (NO_TEXTO.has(k)) continue;
       if (typeof o[k] === 'string') campos.push([[...ruta, k], o[k]]);
       else if (o[k] && typeof o[k] === 'object') caminar(o[k], [...ruta, Array.isArray(o) ? +k : k]);
     }
@@ -448,4 +484,15 @@ function CamposTexto({el, onCambio, onIr}: {el: any; onCambio: (ruta: (string | 
   </div>);
 }
 
-createRoot(document.getElementById('raiz')!).render(<App />);
+// Si la pantalla falla mientras se edita, se muestra el motivo (nunca una pantalla negra).
+class Red extends React.Component<{children: React.ReactNode}, {e: any}> {
+  state = {e: null as any};
+  static getDerivedStateFromError(e: any) { return {e}; }
+  render() {
+    if (!this.state.e) return this.props.children;
+    return (<div className="fallo"><h3>El editor tuvo un problema</h3>
+      <p>Recarga la página: lo último que guardaste sigue ahí. Si vuelve a pasar, copia este mensaje y pégaselo a Claude Code:</p>
+      <pre>{String(this.state.e?.stack || this.state.e)}</pre><button onClick={() => location.reload()}>Recargar</button></div>);
+  }
+}
+createRoot(document.getElementById('raiz')!).render(<Red><App /></Red>);

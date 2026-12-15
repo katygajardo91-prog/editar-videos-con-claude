@@ -67,6 +67,10 @@
   .bloque { position:absolute; top:4px; bottom:4px; background:#3b3355; border:1px solid #5b4f88; border-radius:4px; font-size:10px; padding:2px 5px; overflow:hidden; white-space:nowrap; color:#e3dcff; }
   .cabezal { position:absolute; top:0; bottom:0; width:2px; background:#fff; z-index:4; pointer-events:none; }
   .cabezal::before { content:''; position:absolute; top:0; left:-5px; border:6px solid transparent; border-top-color:#fff; }
+  .velo .caja { background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:16px 18px; width:78%; text-align:center; }
+  .velo progress { width:100%; margin-top:10px; accent-color:var(--acento); } .velo button { pointer-events:auto; margin-top:10px; }
+  .velo pre, .fallo pre { text-align:left; max-height:160px; overflow:auto; background:#0b0b0c; padding:8px; border-radius:8px; font-size:11px; font-weight:400; color:var(--suave); white-space:pre-wrap; user-select:text; pointer-events:auto; }
+  .fallo { max-width:620px; margin:60px auto; padding:22px 24px; background:var(--panel); border:1px solid var(--borde); border-radius:14px; }
   #aviso { position:fixed; inset:0; background:rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; z-index:9; }
   #aviso .caja { background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:22px 24px; max-width:480px; }
   #aviso h3 { margin:0 0 8px; } #aviso p { color:var(--suave); }
@@ -75,8 +79,20 @@
 </style>
 </head>
 <body>
-<div id="raiz"></div>
-<script src="/color_gl.js"></script>
-<script src="/app.js"></script>
+<div id="raiz"><div style="padding:30px">Cargando el editor…</div></div>
+<script>
+// Si algo falla antes de que el editor aparezca, se muestra el motivo en vez de quedarse en «Cargando…».
+window.editorFallo = function (msg) {
+  if (window.editorListo) return; window.editorListo = true;
+  var d = document.createElement('div'); d.className = 'fallo';
+  d.innerHTML = '<h3>No se pudo abrir el editor</h3><p>Tu video y tus cambios están a salvo. Prueba recargar la página. Si sigue igual, copia este mensaje y pégaselo a Claude Code:</p><pre></pre><button>Recargar</button>';
+  d.querySelector('pre').textContent = msg; d.querySelector('button').onclick = function () { location.reload(); };
+  var r = document.getElementById('raiz'); r.style.display = 'none'; document.body.appendChild(d);
+};
+window.addEventListener('error', function (e) { editorFallo(e.message ? e.message + '\n' + ((e.error && e.error.stack) || '') : 'No cargó ' + ((e.target && e.target.src) || 'un archivo')); }, false);
+window.addEventListener('unhandledrejection', function (e) { editorFallo(String((e.reason && e.reason.stack) || e.reason)); });
+</script>
+<script src="/color_gl.js" onerror="editorFallo('No cargó color_gl.js')"></script>
+<script src="/app.js" onerror="editorFallo('No cargó app.js (mira la ventana de Terminal donde corre el editor)')"></script>
 </body>
 </html>

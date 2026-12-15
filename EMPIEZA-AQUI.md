@@ -9,9 +9,11 @@
 3. Claude revisa tu computador (Mac o Windows), instala todo lo que falte y te explica cada paso.
    Tú no instalas nada a mano. Si Claude te pide permiso para correr algo, acéptalo. Tarda entre 10 y 30 minutos
    según tu internet (se descargan unos 3 GB) y necesitas unos 6 GB libres.
-4. Cuando diga **«TODO LISTO»**: pon 2 a 5 videos que te gusten en `estilo/`, tus grabaciones en `videos sin editar/`
-   y escribe, por ejemplo: **«Edita mi video Clase»**. En el primer video, Claude te hará unas preguntas para definir
-   tu estilo.
+4. Cuando diga **«TODO LISTO»**: pon de 3 a 5 videos que te gusten en `estilo 1/` y, si quieres un segundo estilo,
+   otros en `estilo 2/` (por ejemplo: en la 1 videos hablando a cámara, en la 2 videos mitad y mitad). Pon tus
+   grabaciones en `videos sin editar/` y escribe, por ejemplo:
+   **«Edita el video llamado Clase con el estilo de la carpeta estilo 1»**. En el primer video con cada carpeta,
+   Claude te preguntará qué te gusta de cada referencia para armar ese estilo.
 
 Todo es gratis y corre en tu computador: tus videos no se suben a ningún lado (solo se usan los créditos normales de
 tu cuenta de Claude para que Claude trabaje).
@@ -50,8 +52,8 @@ en qué paso va. Instala, sin permisos de administrador:
    palabra») y **OpenCV** («encuentra tu cara para no taparla y para el color») en `herramientas/.venv`.
 3. **ffmpeg** («corta y une el video y el audio»).
 4. **Remotion** y su navegador interno («dibuja los subtítulos y los gráficos animados»).
-5. **Fuentes libres** (Inter, Instrument Serif, Caveat Brush), **modelos de cara** (OpenCV Zoo) y **efectos de sonido**
-   propios.
+5. **Fuentes libres** (Inter, Instrument Serif, Caveat Brush, Montserrat y Anton), **modelos de cara y persona**
+   (OpenCV Zoo) y **efectos de sonido** propios (clic, pop, whoosh, glitch, subir de nivel…).
 6. El modelo de **Whisper** (~1,5 GB, una sola vez).
 7. Una **prueba de 2 segundos**: si termina con «TODO LISTO», está todo bien (deja `trabajo/prueba-instalacion.mp4`).
 
@@ -68,7 +70,11 @@ Para revisar sin instalar: `uv run --python 3.12 herramientas/instalar.py --revi
 Dile a la persona, en pocas líneas:
 - Qué quedó instalado y que todo está dentro de esta carpeta (si quiere desinstalar, basta con borrar la carpeta;
   el modelo de Whisper queda en la caché del usuario: `~/.cache/huggingface`).
-- Qué hacer ahora: poner referencias en `estilo/`, grabaciones en `videos sin editar/` (las tomas del mismo video con
-  el mismo nombre y un número: `Clase1`, `Clase2`…) y pedir «Edita mi video <nombre>».
-- Que en el primer video le vas a hacer unas preguntas para definir su estilo.
-- Que el editor a mano se abre con doble clic en `Abrir editor.command` (Mac) o `Abrir editor.bat` (Windows).
+- Qué hacer ahora: poner de 3 a 5 referencias en `estilo 1/` (y si quiere, otras en `estilo 2/`), grabaciones en
+  `videos sin editar/` (las tomas del mismo video con el mismo nombre y un número: `Clase1`, `Clase2`…; una voz en
+  off grabada aparte, con «voz off» en el nombre: `Clase voz off.m4a`) y pedir «Edita el video llamado <nombre> con
+  el estilo de la carpeta estilo 1».
+- Que en el primer video con cada carpeta le vas a preguntar qué le gusta de cada referencia.
+- Que el editor a mano se abre con doble clic en `Abrir editor.command` (Mac) o `Abrir editor.bat` (Windows), y que
+  hay que dejar abierta la ventana negra mientras lo usa. Si algo falla, el editor muestra el motivo: basta con copiar
+  ese texto y pegarlo en Claude Code.

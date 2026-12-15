@@ -1,0 +1,457 @@
+{
+ "nota": "Ejemplo real: las escenas «tipo tutorial» del video «Edición con Claude» de Kathy Gajardo (101 s de voz en off). Los tiempos son los de ESA voz; en otro video se calculan con sus palabras (palabras.json). Antes de usar `imagen: iconos/gift.svg` hay que crearlo: python herramientas/icono.py --estilo \"estilo 2\" gift. Si la persona nombra una app y tiene su logo en «estilo N/logos/», se puede agregar `logo` (ej. \"logos/claude.png\") a las ventanas, la lista y el documento.",
+ "estilo": {
+  "animaciones": {
+   "colores": [
+    "#E3A6AE",
+    "#C97F8A"
+   ]
+  }
+ },
+ "escenas": [
+  {
+   "desde": 0,
+   "hasta": 10.71,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "tarjetas",
+   "encabezado": {
+    "chico": "para esto",
+    "grande": "vas a necesitar",
+    "t": 0.0
+   },
+   "tarjetas": [
+    {
+     "titulo": "skills",
+     "sub": "te las voy a regalar",
+     "imagen": "iconos/gift.svg",
+     "t": 2.0
+    },
+    {
+     "titulo": "Claude Code",
+     "sub": "versión escritorio",
+     "t": 4.5
+    }
+   ],
+   "fila": [
+    {
+     "texto": "plan Pro en adelante",
+     "t": 7.28,
+     "activo": true
+    },
+    {
+     "texto": "versión gratuita",
+     "t": 8.5,
+     "tacha": {
+      "t": 9.32
+     }
+    }
+   ]
+  },
+  {
+   "desde": 10.71,
+   "hasta": 15.76,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "carpetas",
+   "ventana": "mi carpeta de reels",
+   "encabezado": {
+    "chico": "primero",
+    "grande": "tres carpetas",
+    "t": 10.83
+   },
+   "carpetas": [
+    {
+     "texto": "estilo",
+     "t": 13.06
+    },
+    {
+     "texto": "videos sin editar",
+     "t": 13.6
+    },
+    {
+     "texto": "resultados",
+     "t": 15.02
+    }
+   ]
+  },
+  {
+   "desde": 15.76,
+   "hasta": 25.05,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "reels",
+   "ventana": "estilo",
+   "encabezado": {
+    "chico": "primero",
+    "grande": "en estilo",
+    "t": 15.86
+   },
+   "reels": [
+    {
+     "t": 17.1
+    },
+    {
+     "t": 17.24
+    },
+    {
+     "t": 17.38
+    },
+    {
+     "t": 17.46
+    },
+    {
+     "t": 17.6
+    }
+   ],
+   "nota": {
+    "texto": "de 3 a 5 reels",
+    "t": 17.1
+   },
+   "fila": [
+    {
+     "texto": "tuyos",
+     "t": 20.39,
+     "activo": true
+    },
+    {
+     "texto": "de otros creadores",
+     "t": 23.07,
+     "antes": "o"
+    }
+   ]
+  },
+  {
+   "desde": 25.05,
+   "hasta": 28.59,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "tarjetas",
+   "encabezado": {
+    "chico": "de ahí",
+    "grande": "Claude va a sacar",
+    "t": 25.11
+   },
+   "tarjetas": [
+    {
+     "titulo": "colores",
+     "t": 26.53
+    },
+    {
+     "titulo": "subtítulos",
+     "t": 27.33
+    },
+    {
+     "titulo": "ritmo",
+     "t": 28.21,
+     "destacada": true
+    }
+   ]
+  },
+  {
+   "desde": 28.59,
+   "hasta": 39.23,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "conversacion",
+   "ventana": "Claude Code",
+   "encabezado": {
+    "chico": "en tu primer video",
+    "grande": "Claude pregunta",
+    "t": 28.76
+   },
+   "conversacion": [
+    {
+     "de": "app",
+     "texto": "¿Qué te gusta de cada referencia?",
+     "t": 30.62
+    },
+    {
+     "de": "yo",
+     "texto": "R1: los sonidos y animaciones",
+     "t": 35.65
+    },
+    {
+     "de": "yo",
+     "texto": "R2: los gráficos",
+     "t": 36.38
+    },
+    {
+     "de": "yo",
+     "texto": "R5: subtítulos y zooms",
+     "t": 36.67
+    }
+   ]
+  },
+  {
+   "desde": 39.23,
+   "hasta": 49.84,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "carpetas",
+   "ventana": "videos sin editar",
+   "encabezado": {
+    "chico": "luego de que hayas grabado",
+    "grande": "sube tu video",
+    "t": 39.34
+   },
+   "carpetas": [
+    {
+     "texto": "videos sin editar",
+     "t": 40.6
+    }
+   ],
+   "fila": [
+    {
+     "texto": "primera toma",
+     "t": 43.59,
+     "tacha": {
+      "t": 45.07
+     }
+    },
+    {
+     "texto": "varias veces lo mismo",
+     "t": 46.13,
+     "activo": true,
+     "antes": "→"
+    }
+   ]
+  },
+  {
+   "desde": 49.84,
+   "hasta": 53.17,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "archivos",
+   "ventana": "videos sin editar",
+   "encabezado": {
+    "chico": "con un nombre y un número",
+    "grande": "por ejemplo",
+    "t": 48.77
+   },
+   "archivos": [
+    {
+     "texto": "edición Claude 1",
+     "t": 49.88
+    },
+    {
+     "texto": "edición Claude 2",
+     "t": 50.78
+    },
+    {
+     "texto": "edición Claude 3",
+     "t": 51.92
+    }
+   ]
+  },
+  {
+   "desde": 53.17,
+   "hasta": 61.7,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "pedido",
+   "ventana": "Claude Code",
+   "encabezado": {
+    "chico": "luego le pides a Claude",
+    "grande": "que junte las tomas",
+    "t": 53.26
+   },
+   "pedido": {
+    "texto": "Junta todas las tomas en un solo video con las mejores partes, sin silencios ni repeticiones y según las referencias de la carpeta estilo",
+    "t": 54.35,
+    "hasta": 61.5
+   },
+   "tomas": {
+    "cantidad": 3,
+    "t": 55.01,
+    "juntar": {
+     "t": 56.15
+    },
+    "sinSilencios": {
+     "t": 58.06
+    },
+    "sinRepeticiones": {
+     "t": 58.88
+    }
+   }
+  },
+  {
+   "desde": 61.7,
+   "hasta": 69.87,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "pedido",
+   "ventana": "Claude Code",
+   "encabezado": {
+    "chico": "si tienes una sola grabación",
+    "grande": "es aún más simple",
+    "t": 61.83
+   },
+   "pedido": {
+    "texto": "Edita el video X según las referencias de la carpeta estilo",
+    "t": 65.64,
+    "hasta": 69.68
+   },
+   "tomas": {
+    "cantidad": 1,
+    "t": 66.46,
+    "sinSilencios": {
+     "t": 68.06
+    }
+   }
+  },
+  {
+   "desde": 69.87,
+   "hasta": 76.47,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "checklist",
+   "checklist": {
+    "titulo": "Claude",
+    "items": [
+     {
+      "texto": "transcribe lo que dices",
+      "t": 70.34
+     },
+     {
+      "texto": "corta los silencios",
+      "t": 71.56
+     },
+     {
+      "texto": "luz y color",
+      "t": 72.64
+     },
+     {
+      "texto": "subtítulos",
+      "t": 74.04
+     },
+     {
+      "texto": "íconos",
+      "t": 75.0
+     },
+     {
+      "texto": "sonidos",
+      "t": 75.26
+     },
+     {
+      "texto": "zooms",
+      "t": 75.88
+     }
+    ],
+    "barra": {
+     "texto": "editando",
+     "t": 70.34,
+     "hasta": 76.28
+    }
+   }
+  },
+  {
+   "desde": 76.47,
+   "hasta": 84.0,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "conversacion",
+   "ventana": "Claude Code",
+   "encabezado": {
+    "chico": "probablemente",
+    "grande": "no te salga perfecto a la primera",
+    "t": 76.59
+   },
+   "conversacion": [
+    {
+     "de": "yo",
+     "texto": "Los cuadros me tapan la cara",
+     "t": 81.71
+    }
+   ],
+   "fila": [
+    {
+     "texto": "algo no te gusta",
+     "t": 79.65
+    },
+    {
+     "texto": "pídeselo",
+     "t": 80.53,
+     "activo": true,
+     "antes": "→"
+    }
+   ]
+  },
+  {
+   "desde": 84.0,
+   "hasta": 88.93,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "versiones",
+   "encabezado": {
+    "chico": "cuando llegues a una versión",
+    "grande": "que te guste",
+    "t": 84.13
+   },
+   "versiones": [
+    {
+     "texto": "v1",
+     "t": 84.82
+    },
+    {
+     "texto": "v2",
+     "t": 85.0
+    },
+    {
+     "texto": "v3",
+     "t": 85.18
+    }
+   ],
+   "favorita": {
+    "n": 3,
+    "t": 85.52
+   },
+   "fila": [
+    {
+     "texto": "guarda las modificaciones en la skill",
+     "t": 86.46,
+     "activo": true
+    }
+   ]
+  },
+  {
+   "desde": 88.93,
+   "hasta": 93.83,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "documento",
+   "encabezado": {
+    "chico": "que es como",
+    "grande": "su manual",
+    "t": 88.93
+   },
+   "documento": {
+    "titulo": "skill",
+    "sub": "cómo editas tú",
+    "t": 88.93
+   }
+  },
+  {
+   "desde": 93.83,
+   "hasta": 101.0,
+   "zona": "completa",
+   "entrada": "subir",
+   "tipo": "comentario",
+   "encabezado": {
+    "chico": "si quieres que Claude te edite",
+    "grande": "videos como este",
+    "t": 93.92
+   },
+   "comentario": {
+    "texto": "editar",
+    "t": 96.89
+   },
+   "regalo": {
+    "chico": "te mando",
+    "grande": "mi sistema paso a paso",
+    "sub": "para editar tu primer video con Claude",
+    "t": 97.59
+   }
+  }
+ ]
+}

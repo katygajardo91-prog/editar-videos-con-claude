@@ -109,9 +109,12 @@ const $ = (id) => document.getElementById(id);
 const vid = $('vid'), lienzo = $('lienzo');
 
 // ------------------------------------------------------------------ WebGL (color_gl.js)
-const GL = crearColorGL(lienzo);
-function dibujar() { GL.dibujar(A, estado?.cara, vid.currentTime, antes); }
-function subirCuadro() { saltarCortes(); if (GL.subir(vid)) { dibujar(); actualizarTiempo(); } }
+let GL = null;
+try { GL = crearColorGL(lienzo); } catch (e) { console.error(e); }
+// Cualquier falla al abrir se muestra con su motivo (nunca una pantalla muda)
+function falloAlAbrir(msg) { aviso('No se pudo abrir el editor', 'Tu video y tus cambios están a salvo. Recarga la página; si sigue igual, copia este mensaje y pégaselo a Claude Code:', msg); }
+function dibujar() { if (GL) GL.dibujar(A, estado?.cara, vid.currentTime, antes); }
+function subirCuadro() { saltarCortes(); if (GL && GL.subir(vid)) { dibujar(); actualizarTiempo(); } }
 function bucle() { subirCuadro(); if (!vid.paused) (vid.requestVideoFrameCallback ? vid.requestVideoFrameCallback(bucle) : requestAnimationFrame(bucle)); }
 vid.addEventListener('play', () => { $('play').textContent = '❚❚'; bucle(); });
 vid.addEventListener('pause', () => { $('play').textContent = '▶'; });
@@ -286,11 +289,11 @@ $('listo').onclick = async () => {
 $('exportar').onclick = async () => {
   vid.pause(); await guardar(true);
   await fetch('/api/exportar', {method: 'POST', body: '{}'});
-  aviso('Exportando…', 'Esto lo hace tu computador, sin usar Claude. Puede tardar unos minutos.', '…', 'Esperar en segundo plano');
+  aviso('Exportando…', 'Esto lo hace tu computador, sin usar Claude. ' + (estado.etapa === 'solo' && !estado.base ? 'La primera exportación en calidad completa es lenta (unos 12 minutos por cada 20 segundos de video, según tu computador); las siguientes tardan menos, porque esa parte ya queda hecha. Puedes dejarlo trabajando.' : 'Puede tardar unos minutos.'), '…', 'Esperar en segundo plano');
   const t = setInterval(async () => {
     const s = await fetch('/api/tarea').then((r) => r.json());
     $('avisoLog').textContent = s.log.split('\n').slice(-12).join('\n');
-    if (s.estado === 'listo' && estado.etapa === 'solo') { clearInterval(t); aviso('Video listo', `Quedó en ${s.version}. Tu original no se tocó.`, s.log.split('\n').slice(-4).join('\n')); }
+    if (s.estado === 'listo' && estado.etapa === 'solo') { clearInterval(t); estado.base = true; aviso('Video listo', `Quedó en ${s.version}. Tu original no se tocó.`, s.log.split('\n').slice(-4).join('\n')); }
     else if (s.estado === 'listo') { clearInterval(t); aviso('Nueva versión lista', `Quedó en ${s.version}. La estás viendo ahora.`, s.log.split('\n').slice(-4).join('\n'));
       A = {...CERO}; textos = {}; vid.src = '/resultado?' + Date.now(); pintarCuerpo(); }
     if (s.estado === 'error') { clearInterval(t); aviso('No se pudo exportar', 'Copia este error y pásaselo a Claude Code:', s.log.slice(-1500)); }
@@ -300,7 +303,9 @@ window.addEventListener('beforeunload', (e) => { if (sucio) { e.preventDefault()
 
 // ------------------------------------------------------------------ inicio
 (async () => {
+  if (!GL) return falloAlAbrir('Este navegador no tiene WebGL2. Abre esta misma dirección en Google Chrome.');
   estado = await fetch('/api/estado').then((r) => r.json());
+  vid.addEventListener('error', () => falloAlAbrir('El navegador no pudo leer el video de vista previa: ' + (vid.error?.message || vid.error?.code)));
   A = {...CERO, ...estado.ajustes}; textos = estado.textos || {};
   $('titulo').textContent = estado.titulo + (estado.etapa === 'final' ? ' · detalles finales' : estado.etapa === 'solo' ? ' · solo color y retoque' : ' · color y luz');
   if (estado.etapa === 'final' || estado.etapa === 'solo') { $('exportar').classList.remove('oculto'); $('listo').textContent = 'Guardar y cerrar'; }
@@ -308,7 +313,7 @@ window.addEventListener('beforeunload', (e) => { if (sucio) { e.preventDefault()
   if (estado.etapa === 'solo') { pestana = 'cortes'; vid.addEventListener('loadedmetadata', () => { cortes = estado.cortes && estado.cortes.length ? estado.cortes : [{a: 0, b: vid.duration}]; pintarPestanas(); pintarCuerpo(); }, {once: true}); }
   pintarPestanas(); if (estado.etapa !== 'solo') pintarCuerpo();
   vid.src = '/video';
-})();
+})().catch((e) => falloAlAbrir(String(e?.stack || e)));
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 {
  "nombre": "Natural (neutro)",
  "version": "1.0",
- "estado": "Perfil de partida del kit. En el primer video Claude lo ajusta a lo que la persona pide y guarda su versión en estilo/perfil-color.json.",
+ "estado": "Perfil de partida del kit. En el primer video Claude lo ajusta a lo que la persona pide y guarda su versión en «estilo 1/perfil-color.json» o «estilo 2/perfil-color.json».",
  "nota": "Objetivos visuales y LÍMITES, no parámetros fijos. El motor mide cada grabación y solo corrige lo que cae fuera de la ventana: si la toma ya está bien, casi no la toca. Medidas en Oklab (L 0-1, C croma, h tono en grados), sobre la imagen SDR BT.709 final.",
  "objetivos": {
   "cara_L": {

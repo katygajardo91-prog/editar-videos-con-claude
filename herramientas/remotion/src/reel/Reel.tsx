@@ -1,16 +1,18 @@
 // Video vertical. Todo el contenido viene de `plan` (tiempos en segundos) y el look de `plan.estilo` (opcional).
-// Los valores por defecto son neutros; el estilo de cada persona se guarda en .claude/skills/editar-video/mi-estilo.md.
+// Los valores por defecto son neutros; el estilo de cada persona se guarda en las fichas de .claude/skills/editar-video/fichas/. Escenas animadas: Escenas.tsx.
 import React from 'react';
 import {
   AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig, Easing,
 } from 'remotion';
 import {Plan, Palabra, DatoT, Estilo} from './tipos';
+import {EscenaVista, FiltroGlitch, TemaCtx, intensidadGlitch, vivos} from './Escenas';
 
 const W = 1080, H = 1920;
 const SF = 'ReelSans, sans-serif';
 const SERIF = 'ReelSerif, serif';
 const SCRIPT = 'ReelScript, monospace'; // si falla se nota (monospace)
+const PILL = 'ReelPill, ReelSans, sans-serif';
 // Acento por video: el color que sobresale en la toma (ropa, objeto). plan.acento lo fija; si falta, amarillo suave.
 let ACENTO = '#F2C14E';
 let TEXTO = '#FFFFFF';
@@ -24,17 +26,22 @@ const enRango = (t: number, rs: [number, number][]) => rs.some(([a, b]) => t >= 
 // Carga las fuentes (nombres propios, sin choque con fuentes del sistema) antes de renderizar.
 // Si alguna falla, el render se cae en vez de usar una fuente de respaldo sin avisar.
 // Por defecto: Inter, Instrument Serif y Caveat Brush (licencia SIL OFL; las descarga herramientas/instalar.py).
-const fuentesDe = (e: Estilo): [string, string, FontFaceDescriptors][] => [
+// Con escenas, formato mitad o subtítulos en píldora se cargan además Anton (textos grandes) y Montserrat (píldoras).
+const fuentesDe = (e: Estilo, extra: boolean): [string, string, FontFaceDescriptors][] => [
   ['ReelSans', 'fonts/' + (e.fuentes?.texto ?? 'Inter.ttf'), {weight: '100 900'}],
   ['ReelSerif', 'fonts/' + (e.fuentes?.titulos ?? 'InstrumentSerif-Regular.ttf'), {style: 'normal'}],
   ['ReelSerif', 'fonts/' + (e.fuentes?.titulosCursiva ?? 'InstrumentSerif-Italic.ttf'), {style: 'italic'}],
   ['ReelScript', 'fonts/' + (e.fuentes?.manuscrita ?? 'CaveatBrush-Regular.ttf'), {}],
+  ...(extra ? [
+    ['ReelDisplay', 'fonts/' + (e.fuentes?.display ?? 'Anton-Regular.ttf'), {}],
+    ['ReelPill', 'fonts/' + (e.fuentes?.pildora ?? 'Montserrat.ttf'), {weight: '100 900'}],
+  ] as [string, string, FontFaceDescriptors][] : []),
 ];
 
-export const Fuentes: React.FC<{estilo?: Estilo}> = ({estilo}) => {
+export const Fuentes: React.FC<{estilo?: Estilo; extra?: boolean}> = ({estilo, extra}) => {
   const [h] = React.useState(() => delayRender('fuentes'));
   React.useEffect(() => {
-    Promise.all(fuentesDe(estilo ?? {}).map(([fam, url, d]) => new FontFace(fam, `url(${staticFile(url)})`, d).load()
+    Promise.all(fuentesDe(estilo ?? {}, !!extra).map(([fam, url, d]) => new FontFace(fam, `url(${staticFile(url)})`, d).load()
       .then((ff) => { document.fonts.add(ff); })
       .catch((e) => { throw new Error(`No cargó la fuente ${url}: ${e}`); })))
       .then(() => continueRender(h));
@@ -128,6 +135,24 @@ const Subtitulos: React.FC<{plan: Plan}> = ({plan}) => {
   const caja = S.caja ? {background: S.caja, padding: '6px 18px', borderRadius: 14} : {};
   const colorE = S.enfasisColor === 'acento' ? ACENTO : S.enfasisColor ?? TEXTO;
   const may = S.mayusculas ? 'uppercase' as const : undefined;
+  if (S.pildora) {
+    // píldora: texto en mayúsculas dentro de una cápsula; la palabra destacada va en su propia píldora color acento
+    const pil = (fondo: string, color: string, tam: number, s: number, o: number) => ({fontFamily: PILL, fontWeight: S.peso ?? 800,
+      fontSize: tam, color, background: fondo, padding: `${tam * 0.2}px ${tam * 0.5}px ${tam * 0.17}px`, borderRadius: 999,
+      textTransform: S.mayusculas === false ? undefined : 'uppercase' as const, letterSpacing: '0.01em', lineHeight: 1.05,
+      boxShadow: '0 10px 30px rgba(0,0,0,0.35)', transform: `scale(${s})`, opacity: o, whiteSpace: 'nowrap' as const});
+    const tamP = S.tam ?? 58;
+    const tamEP = Math.min(S.enfasisTam ?? tamP * 1.3, 860 / (0.72 * Math.max(1, textoE.length)));
+    return (
+      <div style={{position: 'absolute', left: 40, right: 40, top: H * (S.alto ?? 0.5), transform: 'translateY(-50%)',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12}}>
+        {textoN && <div style={pil(S.caja ?? '#FFFFFF', S.colorTexto ?? '#111111', tamP, sIn, oIn)}>{textoN}</div>}
+        {enf && fe >= 0 && <div style={{...pil(`linear-gradient(100deg, ${vivos(ACENTO, EST)[1]}, ${vivos(ACENTO, EST)[0]})`, '#FFFFFF', tamEP,
+          interpolate(fe, [0, 4], [1.25, 1], {...clamp, easing: Easing.out(Easing.cubic)}), interpolate(fe, [0, 2], [0, 1], clamp)),
+          boxShadow: `0 10px 34px ${vivos(ACENTO, EST)[0]}99`, textShadow: '0 2px 8px rgba(0,0,0,0.2)'}}>{textoE}</div>}
+      </div>
+    );
+  }
   return (
     <div style={{position: 'absolute', left: 90, right: 90, top: H * (S.alto ?? 0.68), transform: 'translateY(-50%)',
       display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center'}}>
@@ -421,11 +446,24 @@ export const Reel: React.FC<{plan: Plan}> = ({plan}) => {
   EST = plan.estilo ?? {};
   TEXTO = EST.colorTexto ?? '#FFFFFF';
   const F = (s: number) => Math.round(s * fps);
+  const frame = useCurrentFrame();
+  const escenas = plan.escenas ?? [];
+  const extra = escenas.length > 0 || plan.formato === 'mitad' || !!EST.subtitulos?.pildora;
+  const glitches = [...(plan.glitches ?? []), ...escenas.filter((e) => e.entrada === 'glitch').map((e) => e.desde)];
+  const kGlitch = glitches.length ? intensidadGlitch(frame / fps, glitches, fps) : 0;
   return (
+    <TemaCtx.Provider value={{acento: vivos(ACENTO, EST)[0], acento2: vivos(ACENTO, EST)[1], texto: TEXTO, est: EST}}>
     <AbsoluteFill style={{background: '#000'}}>
-      <Fuentes estilo={plan.estilo} />
-      <Base plan={plan} />
+      <Fuentes estilo={plan.estilo} extra={extra} />
       <Audio src={staticFile(plan.audio)} />
+      {plan.sfx.map((s, n) => (
+        <Sequence key={'s' + n} from={Math.max(0, F(s.t))} layout="none">
+          <Audio src={staticFile(`sfx/${s.nombre}.wav`)} volume={s.vol} />
+        </Sequence>
+      ))}
+      {kGlitch > 0 && <FiltroGlitch id={`glitch${frame}`} k={kGlitch} semilla={frame % 97} />}
+      <AbsoluteFill style={kGlitch > 0 ? {filter: `url(#glitch${frame})`} : undefined}>
+      <Base plan={plan} />
       {plan.iconos.map((ic, n) => (
         <Sequence key={'i' + n} from={F(ic.t)} durationInFrames={F(ic.dur)} layout="none">
           <Icono ic={ic} />
@@ -434,6 +472,11 @@ export const Reel: React.FC<{plan: Plan}> = ({plan}) => {
       {(plan.datos ?? []).map((d, n) => (
         <Sequence key={'dl' + n} from={F(d.t)} durationInFrames={F(d.dur)} layout="none">
           <DatoLateral d={d} />
+        </Sequence>
+      ))}
+      {escenas.map((e, n) => (
+        <Sequence key={'e' + n} from={F(e.desde)} durationInFrames={Math.max(1, F(e.hasta) - F(e.desde))} layout="none">
+          <EscenaVista e={e} />
         </Sequence>
       ))}
       <Subtitulos plan={plan} />
@@ -466,11 +509,8 @@ export const Reel: React.FC<{plan: Plan}> = ({plan}) => {
       {plan.destellos.map((d, n) => (
         <Sequence key={'d' + n} from={F(d)} durationInFrames={4}><Destello /></Sequence>
       ))}
-      {plan.sfx.map((s, n) => (
-        <Sequence key={'s' + n} from={Math.max(0, F(s.t))} layout="none">
-          <Audio src={staticFile(`sfx/${s.nombre}.wav`)} volume={s.vol} />
-        </Sequence>
-      ))}
+      </AbsoluteFill>
     </AbsoluteFill>
+    </TemaCtx.Provider>
   );
 };

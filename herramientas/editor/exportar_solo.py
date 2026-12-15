@@ -43,9 +43,9 @@ def main(carpeta):
     carpeta = carpeta if os.path.isabs(carpeta) else os.path.join(PROYECTO, carpeta)
     nombre = os.path.basename(carpeta.rstrip('/'))
     base = os.path.join(carpeta, 'base.mp4')
-    if not os.path.exists(base):        # carpetas de antes del arreglo HDR: se hace la base (y vista/cara nuevas)
-        paso('Convirtiendo el video a SDR BT.709 con tu look de color (solo la primera vez)')
-        subprocess.check_call([sys.executable, os.path.join(AQUI, 'preparar_solo.py'), carpeta])
+    if not os.path.exists(base):        # la vista del editor es a media resolución: la calidad completa se hace aquí, una vez
+        paso('Convirtiendo el video en calidad completa con tu look de color (solo la primera vez)')
+        subprocess.check_call([sys.executable, os.path.join(AQUI, 'preparar_solo.py'), carpeta, '--completa'])
     ajustes = os.path.join(carpeta, 'ajustes.json')
     datos = json.load(open(ajustes, encoding='utf-8')) if os.path.exists(ajustes) else {}
     _, _, dur = info(base)
